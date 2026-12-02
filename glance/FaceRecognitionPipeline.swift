@@ -7,7 +7,7 @@
 
 import Foundation
 import CoreGraphics
-import Observation
+import Perception
 
 nonisolated struct FaceRecognitionResult {
     let embedding: [Float]
@@ -31,7 +31,7 @@ nonisolated enum FaceRecognitionPipelineError: LocalizedError {
 }
 
 /// `@Observable` so the debug UI can surface which embedder is active.
-@Observable
+@Perceptible
 @MainActor
 final class FaceRecognitionPipeline {
     nonisolated let embedder: FaceEmbedder

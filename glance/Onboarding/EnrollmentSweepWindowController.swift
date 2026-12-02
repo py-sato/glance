@@ -8,10 +8,11 @@
 
 import AppKit
 import SwiftUI
+import Perception
 
 @MainActor
 final class EnrollmentSweepWindowController {
-    @Observable
+    @Perceptible
     final class Host {
         var isPresented = false
         let controller: OnboardingController
@@ -121,55 +122,57 @@ final class EnrollmentSweepWindowController {
 // MARK: - Overlay root
 
 private struct EnrollmentSweepOverlay: View {
-    @Bindable var host: EnrollmentSweepWindowController.Host
+    @Perception.Bindable var host: EnrollmentSweepWindowController.Host
     @State private var playingDirection: EnrollmentSweepDirection?
     @State private var playTask: Task<Void, Never>?
 
     var body: some View {
-        // Read observable fields in `body` so the hosting view actually subscribes to changes.
-        let pose = host.controller.currentPose
-        let presented = host.isPresented
-        let guiding = host.controller.guideVisible
-        let tooFar = host.controller.isTooFar
-        let checkmark = host.controller.showCheckmark
-        let direction = pose.flatMap(EnrollmentSweepDirection.init(pose:))
-        let canPlay = presented && guiding && !tooFar && !checkmark
-        let isVisible = canPlay && playingDirection != nil
+        WithPerceptionTracking {
+            // Read observable fields in `body` so the hosting view actually subscribes to changes.
+            let pose = host.controller.currentPose
+            let presented = host.isPresented
+            let guiding = host.controller.guideVisible
+            let tooFar = host.controller.isTooFar
+            let checkmark = host.controller.showCheckmark
+            let direction = pose.flatMap(EnrollmentSweepDirection.init(pose:))
+            let canPlay = presented && guiding && !tooFar && !checkmark
+            let isVisible = canPlay && playingDirection != nil
 
-        ZStack {
-            // Gives the hosting view a real expanding child even while the center pose has no sweep.
-            Color.clear
-            if isVisible, let playingDirection {
-                EnrollmentDirectionSweep(direction: playingDirection)
-                    .id(playingDirection)
-                    .transition(.opacity)
+            ZStack {
+                // Gives the hosting view a real expanding child even while the center pose has no sweep.
+                Color.clear
+                if isVisible, let playingDirection {
+                    EnrollmentDirectionSweep(direction: playingDirection)
+                        .id(playingDirection)
+                        .transition(.opacity)
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onChange(of: direction, initial: true) { _, newDirection in
-            scheduleSweep(newDirection, canPlay: canPlay)
-        }
-        .onChange(of: canPlay) { _, playable in
-            if !playable {
-                playTask?.cancel()
-                playingDirection = nil
-            } else {
-                scheduleSweep(direction, canPlay: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChangeCompat(of: direction, initial: true) { _, newDirection in
+                scheduleSweep(newDirection, canPlay: canPlay)
             }
+            .onChangeCompat(of: canPlay) { _, playable in
+                if !playable {
+                    playTask?.cancel()
+                    playingDirection = nil
+                } else {
+                    scheduleSweep(direction, canPlay: true)
+                }
+            }
+            .animation(
+                .easeInOut(duration: OnboardingMetrics.sweepDirectionCrossfade),
+                value: playingDirection
+            )
+            .animation(
+                .easeInOut(
+                    duration: isVisible
+                        ? OnboardingMetrics.sweepFadeIn
+                        : OnboardingMetrics.sweepFadeOut
+                ),
+                value: isVisible
+            )
+            .allowsHitTesting(false)
         }
-        .animation(
-            .easeInOut(duration: OnboardingMetrics.sweepDirectionCrossfade),
-            value: playingDirection
-        )
-        .animation(
-            .easeInOut(
-                duration: isVisible
-                    ? OnboardingMetrics.sweepFadeIn
-                    : OnboardingMetrics.sweepFadeOut
-            ),
-            value: isVisible
-        )
-        .allowsHitTesting(false)
     }
 
     private func scheduleSweep(_ newDirection: EnrollmentSweepDirection?, canPlay: Bool) {

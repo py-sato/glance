@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Perception
 import AppKit
 
 // MARK: - 1. Intro
@@ -15,40 +16,44 @@ struct IntroStepView: View {
     let controller: OnboardingController
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Glance")
-                    .font(GlanceTheme.Font.title)
-                    .foregroundStyle(GlanceTheme.textPrimary)
-                Text("Face Unlock for Mac")
-                    .font(GlanceTheme.Font.button)
-                    .foregroundStyle(GlanceTheme.textSecondary)
+        WithPerceptionTracking {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Glance")
+                        .font(GlanceTheme.Font.title)
+                        .foregroundStyle(GlanceTheme.textPrimary)
+                    Text("Face Unlock for Mac")
+                        .font(GlanceTheme.Font.button)
+                        .foregroundStyle(GlanceTheme.textSecondary)
 
-                Spacer(minLength: 12)
+                    Spacer(minLength: 12)
 
-                PillButton(title: "Next") {
-                    controller.advance()
+                    PillButton(title: "Next") {
+                        controller.advance()
+                    }
                 }
+                .padding(.leading, 4)
+                Spacer(minLength: 4)
+                GlanceLogoView()
+                    .frame(width: 106, height: 106)
+                    .padding(.top, 4)
             }
-            .padding(.leading, 4)
-            Spacer(minLength: 4)
-            GlanceLogoView()
-                .frame(width: 106, height: 106)
-                .padding(.top, 4)
-        }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
-        .onAppear {
-            controller.playIntroSweepIfNeeded()
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
+            .onAppear {
+                controller.playIntroSweepIfNeeded()
+            }
         }
     }
 }
 
 private struct GlanceLogoView: View {
     var body: some View {
-        // Video already bakes in its own white rounded-card background — no extra chrome needed.
-        LoopingVideoView(resourceName: "logoanimation")
+        WithPerceptionTracking {
+            // Video already bakes in its own white rounded-card background — no extra chrome needed.
+            LoopingVideoView(resourceName: "logoanimation")
+        }
     }
 }
 
@@ -58,40 +63,42 @@ struct PermissionsStepView: View {
     let controller: OnboardingController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Permissions")
-                .font(GlanceTheme.Font.title)
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .padding(.leading, 4)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Permissions")
+                    .font(GlanceTheme.Font.title)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .padding(.leading, 4)
 
-            // Spacer(minLength: 0)
+                // Spacer(minLength: 0)
 
-            PermissionRow(
-                title: "Accessibility",
-                detail: "Allow Glance to unlock your Mac",
-                granted: controller.accessibilityGranted
-            ) { controller.grantAccessibility() }
+                PermissionRow(
+                    title: "Accessibility",
+                    detail: "Allow Glance to unlock your Mac",
+                    granted: controller.accessibilityGranted
+                ) { controller.grantAccessibility() }
 
-            PermissionRow(
-                title: "Camera",
-                detail: "Allow Glance to recognize your face",
-                granted: controller.cameraPermission == .granted
-            ) { controller.grantCamera() }
+                PermissionRow(
+                    title: "Camera",
+                    detail: "Allow Glance to recognize your face",
+                    granted: controller.cameraPermission == .granted
+                ) { controller.grantCamera() }
 
-            // Spacer(minLength: 0)
+                // Spacer(minLength: 0)
 
-            HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
-                    controller.back()
-                }
-                PillButton(title: "Next", isEnabled: controller.bothPermissionsGranted) {
-                    controller.advance()
+                HStack(spacing: 10) {
+                    PillButton(title: "Back", style: .secondary) {
+                        controller.back()
+                    }
+                    PillButton(title: "Next", isEnabled: controller.bothPermissionsGranted) {
+                        controller.advance()
+                    }
                 }
             }
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
         }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
     }
 }
 
@@ -101,45 +108,47 @@ struct SecurityNoticeStepView: View {
     let controller: OnboardingController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .padding(.top, 25)
-                .padding(.leading, 4)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: 40, weight: .semibold))
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .padding(.top, 25)
+                    .padding(.leading, 4)
 
-            Text("Glance is not as secure as Apple's FaceID or TouchID.")
-                .font(GlanceTheme.Font.title)
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+                Text("Glance is not as secure as Apple's FaceID or TouchID.")
+                    .font(GlanceTheme.Font.title)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 4)
 
-            Text("It uses your Mac's standard webcam and is designed for convenience, not high-security authentication.")
-                .font(GlanceTheme.Font.passwordCaption)
-                .foregroundStyle(GlanceTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
-                .padding(.bottom, 10)
+                Text("It uses your Mac's standard webcam and is designed for convenience, not high-security authentication.")
+                    .font(GlanceTheme.Font.passwordCaption)
+                    .foregroundStyle(GlanceTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 4)
+                    .padding(.bottom, 10)
 
-            HStack(spacing: 10) {
-                if controller.isPostUpdateNotice {
-                    // Declining isn't a real option here — see `declinePostUpdateNotice()`.
-                    PillButton(title: "No thanks", style: .secondary) {
-                        controller.declinePostUpdateNotice()
+                HStack(spacing: 10) {
+                    if controller.isPostUpdateNotice {
+                        // Declining isn't a real option here — see `declinePostUpdateNotice()`.
+                        PillButton(title: "No thanks", style: .secondary) {
+                            controller.declinePostUpdateNotice()
+                        }
+                    } else {
+                        PillButton(title: "Back", style: .secondary) {
+                            controller.back()
+                        }
                     }
-                } else {
-                    PillButton(title: "Back", style: .secondary) {
-                        controller.back()
+                    PillButton(title: "I understand", isDefault: true) {
+                        controller.advance()
                     }
-                }
-                PillButton(title: "I understand", isDefault: true) {
-                    controller.advance()
                 }
             }
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
         }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
     }
 }
 
@@ -149,45 +158,49 @@ struct PreSetupStepView: View {
     let controller: OnboardingController
 
     var body: some View {
-        VStack(spacing: 2) {
-            HStack(alignment: .top, spacing: 2) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Set up Face\nRecognition")
-                        .font(GlanceTheme.Font.title)
-                        .foregroundStyle(GlanceTheme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+        WithPerceptionTracking {
+            VStack(spacing: 2) {
+                HStack(alignment: .top, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Set up Face\nRecognition")
+                            .font(GlanceTheme.Font.title)
+                            .foregroundStyle(GlanceTheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                    Text("Follow the directions\nshown on the screen")
-                        .font(GlanceTheme.Font.button)
-                        .foregroundStyle(GlanceTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text("Follow the directions\nshown on the screen")
+                            .font(GlanceTheme.Font.button)
+                            .foregroundStyle(GlanceTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 10)
+                    .padding(.leading, 4)
+                    Spacer(minLength: 0)
+                    UnlockGlyphView()
+                        .frame(width: 120, height: 120)
                 }
-                .padding(.top, 10)
-                .padding(.leading, 4)
-                Spacer(minLength: 0)
-                UnlockGlyphView()
-                    .frame(width: 120, height: 120)
-            }
-            Spacer(minLength: 4)
+                Spacer(minLength: 4)
 
-            HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
-                    controller.back()
-                }
-                PillButton(title: "Next") {
-                    controller.advance()
+                HStack(spacing: 10) {
+                    PillButton(title: "Back", style: .secondary) {
+                        controller.back()
+                    }
+                    PillButton(title: "Next") {
+                        controller.advance()
+                    }
                 }
             }
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
         }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
     }
 }
 
 private struct UnlockGlyphView: View {
     var body: some View {
-        LoopingVideoView(resourceName: "idleanimation")
+        WithPerceptionTracking {
+            LoopingVideoView(resourceName: "idleanimation")
+        }
     }
 }
 
@@ -197,45 +210,47 @@ struct SelectCameraStepView: View {
     let controller: OnboardingController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Select camera")
-                .font(GlanceTheme.Font.title)
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .padding(.leading, 4)
-                .padding(.top, 14)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Select camera")
+                    .font(GlanceTheme.Font.title)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .padding(.leading, 4)
+                    .padding(.top, 14)
 
-            Text("Used for Face enrollment and for unlocking your Mac")
-                .font(GlanceTheme.Font.passwordCaption)
-                .foregroundStyle(GlanceTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+                Text("Used for Face enrollment and for unlocking your Mac")
+                    .font(GlanceTheme.Font.passwordCaption)
+                    .foregroundStyle(GlanceTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 4)
 
-            Spacer(minLength: 2)
+                Spacer(minLength: 2)
 
-            CameraSelectionPill(
-                label: controller.cameraSelectionLabel,
-                devices: controller.cameraDevices
-            ) { id in
-                controller.selectCamera(id: id)
-            }
-
-            Spacer(minLength: 4)
-
-            HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
-                    controller.back()
+                CameraSelectionPill(
+                    label: controller.cameraSelectionLabel,
+                    devices: controller.cameraDevices
+                ) { id in
+                    controller.selectCamera(id: id)
                 }
-                PillButton(title: "Next") {
-                    controller.advance()
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 10) {
+                    PillButton(title: "Back", style: .secondary) {
+                        controller.back()
+                    }
+                    PillButton(title: "Next") {
+                        controller.advance()
+                    }
                 }
             }
-        }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
-        .onAppear {
-            controller.refreshCameraDevices()
-            controller.applyDisplayPinForCameraSelection()
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
+            .onAppear {
+                controller.refreshCameraDevices()
+                controller.applyDisplayPinForCameraSelection()
+            }
         }
     }
 }
@@ -247,24 +262,26 @@ struct EnrollStepView: View {
     @Environment(\.notchPanelStyle) private var style
 
     var body: some View {
-        VStack(spacing: 0) {
-            cameraCluster
-                .padding(.top, cameraTopPadding)
-            Spacer(minLength: 8)
-            instructionLabel
-                .padding(.horizontal, OnboardingMetrics.enrollInstructionHorizontalPadding)
-                .padding(.bottom, OnboardingMetrics.enrollInstructionBottomPadding)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
-            if showsCloseButton {
-                EnrollmentCloseButton {
-                    controller.back()
-                }
-                .padding(OnboardingMetrics.enrollCloseButtonEdgePadding)
+        WithPerceptionTracking {
+            VStack(spacing: 0) {
+                cameraCluster
+                    .padding(.top, cameraTopPadding)
+                Spacer(minLength: 8)
+                instructionLabel
+                    .padding(.horizontal, OnboardingMetrics.enrollInstructionHorizontalPadding)
+                    .padding(.bottom, OnboardingMetrics.enrollInstructionBottomPadding)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if showsCloseButton {
+                    EnrollmentCloseButton {
+                        controller.back()
+                    }
+                    .padding(OnboardingMetrics.enrollCloseButtonEdgePadding)
+                }
+            }
+            .background(GlanceTheme.panel)
         }
-        .background(GlanceTheme.panel)
     }
 
     private var showsCloseButton: Bool {
@@ -340,30 +357,34 @@ private struct EnrollmentCloseButton: View {
     @State private var isHovering = false
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(isHovering ? 1 : 0.8))
-                .frame(
-                    width: OnboardingMetrics.enrollCloseButtonSize,
-                    height: OnboardingMetrics.enrollCloseButtonSize
-                )
-                .contentShape(Rectangle())
+        WithPerceptionTracking {
+            Button(action: action) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(isHovering ? 1 : 0.8))
+                    .frame(
+                        width: OnboardingMetrics.enrollCloseButtonSize,
+                        height: OnboardingMetrics.enrollCloseButtonSize
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isHovering = $0 }
+            .accessibilityLabel("Close")
         }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .accessibilityLabel("Close")
     }
 }
 
 private struct EnrollmentTooFarChevron: View {
     var body: some View {
-        Image(systemName: "chevron.up.2")
-            .font(.system(size: OnboardingMetrics.enrollTooFarChevronSize, weight: .semibold))
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
-            .symbolEffect(.bounce.up.byLayer, options: .repeating)
-            .accessibilityHidden(true)
+        WithPerceptionTracking {
+            Image(systemName: "chevron.up.2")
+                .font(.system(size: OnboardingMetrics.enrollTooFarChevronSize, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
+                .repeatingBounceCompat()
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -372,50 +393,52 @@ private struct EnrollmentTooFarChevron: View {
 /// Asks who was just captured — for a recapture, pre-filled with the existing name so
 /// this doubles as rename.
 struct NameStepView: View {
-    @Bindable var controller: OnboardingController
+    @Perception.Bindable var controller: OnboardingController
 
     private var trimmedName: String {
         controller.pendingName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Name this face")
-                .font(GlanceTheme.Font.title)
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .padding(.leading, 4)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Name this face")
+                    .font(GlanceTheme.Font.title)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .padding(.leading, 4)
 
-            Text("Used to tell enrolled faces apart when more than one person is set up on this Mac.")
-                .font(GlanceTheme.Font.passwordCaption)
-                .foregroundStyle(GlanceTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
-
-            Spacer(minLength: 2)
-
-            PillTextField(placeholder: "Enter a name...", text: $controller.pendingName, autofocus: true) {
-                controller.confirmName()
-            }
-
-            if let error = controller.nameError {
-                Text(error)
-                    .font(GlanceTheme.Font.rowDetail)
-                    .foregroundStyle(GlanceTheme.statusDenied)
+                Text("Used to tell enrolled faces apart when more than one person is set up on this Mac.")
+                    .font(GlanceTheme.Font.passwordCaption)
+                    .foregroundStyle(GlanceTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
+                    .padding(.leading, 4)
 
-            HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
-                    controller.back()
-                }
-                PillButton(title: controller.nameStepPrimaryTitle, isEnabled: !trimmedName.isEmpty, isDefault: true) {
+                Spacer(minLength: 2)
+
+                PillTextField(placeholder: "Enter a name...", text: $controller.pendingName, autofocus: true) {
                     controller.confirmName()
                 }
+
+                if let error = controller.nameError {
+                    Text(error)
+                        .font(GlanceTheme.Font.rowDetail)
+                        .foregroundStyle(GlanceTheme.statusDenied)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                HStack(spacing: 10) {
+                    PillButton(title: "Back", style: .secondary) {
+                        controller.back()
+                    }
+                    PillButton(title: controller.nameStepPrimaryTitle, isEnabled: !trimmedName.isEmpty, isDefault: true) {
+                        controller.confirmName()
+                    }
+                }
             }
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
         }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
     }
 }
 
@@ -427,49 +450,51 @@ struct PasswordStepView: View {
     @State private var password = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Enter your password")
-                .font(GlanceTheme.Font.title)
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .padding(.leading, 4)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Enter your password")
+                    .font(GlanceTheme.Font.title)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .padding(.leading, 4)
 
-            Text("Your password is required to unlock your Mac. It is encrypted and securely stored on your device. Glance works entirely offline, so your password never leaves your Mac.")
-                .font(GlanceTheme.Font.passwordCaption)
-                .foregroundStyle(GlanceTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+                Text("Your password is required to unlock your Mac. It is encrypted and securely stored on your device. Glance works entirely offline, so your password never leaves your Mac.")
+                    .font(GlanceTheme.Font.passwordCaption)
+                    .foregroundStyle(GlanceTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 4)
 
-            Spacer(minLength: 2)
+                Spacer(minLength: 2)
 
-            PillSecureField(placeholder: "Enter password...", text: $password, autofocus: true) {
-                guard !password.isEmpty, !controller.isSavingPassword else { return }
-                Task { _ = await controller.finish(password: password) }
-            }
-
-            if let error = controller.passwordError {
-                Text(error)
-                    .font(GlanceTheme.Font.rowDetail)
-                    .foregroundStyle(GlanceTheme.statusDenied)
-            }
-
-            // Spacer(minLength: 0)
-
-            HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
-                    controller.back()
-                }
-                PillButton(
-                    title: controller.isSavingPassword ? "Saving…" : "Confirm",
-                    isEnabled: !password.isEmpty && !controller.isSavingPassword,
-                    isDefault: true
-                ) {
+                PillSecureField(placeholder: "Enter password...", text: $password, autofocus: true) {
+                    guard !password.isEmpty, !controller.isSavingPassword else { return }
                     Task { _ = await controller.finish(password: password) }
                 }
+
+                if let error = controller.passwordError {
+                    Text(error)
+                        .font(GlanceTheme.Font.rowDetail)
+                        .foregroundStyle(GlanceTheme.statusDenied)
+                }
+
+                // Spacer(minLength: 0)
+
+                HStack(spacing: 10) {
+                    PillButton(title: "Back", style: .secondary) {
+                        controller.back()
+                    }
+                    PillButton(
+                        title: controller.isSavingPassword ? "Saving…" : "Confirm",
+                        isEnabled: !password.isEmpty && !controller.isSavingPassword,
+                        isDefault: true
+                    ) {
+                        Task { _ = await controller.finish(password: password) }
+                    }
+                }
             }
+            .onboardingContentPadding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GlanceTheme.panel)
         }
-        .onboardingContentPadding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GlanceTheme.panel)
     }
 }
 
@@ -477,17 +502,19 @@ struct PasswordStepView: View {
 
 struct CompleteStepView: View {
     var body: some View {
-        HStack(spacing: 12) {
-            Text("You're all set")
-                .font(GlanceTheme.Font.title)
-                .foregroundStyle(GlanceTheme.textPrimary)
-            Spacer(minLength: 4)
-            AnimatedCheckmark(color: .white, lineWidth: 5)
-                .frame(width: 20, height: 15)
+        WithPerceptionTracking {
+            HStack(spacing: 12) {
+                Text("You're all set")
+                    .font(GlanceTheme.Font.title)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                Spacer(minLength: 4)
+                AnimatedCheckmark(color: .white, lineWidth: 5)
+                    .frame(width: 20, height: 15)
+            }
+            .onboardingContentHorizontalPadding()
+            .padding(.top, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .background(GlanceTheme.panel)
         }
-        .onboardingContentHorizontalPadding()
-        .padding(.top, 18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .background(GlanceTheme.panel)
     }
 }

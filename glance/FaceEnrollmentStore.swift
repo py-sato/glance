@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import Observation
+import Perception
 
 struct FaceSample: Codable, Equatable {
     let embedding: [Float]
@@ -101,7 +101,7 @@ enum FaceEnrollmentStoreError: LocalizedError {
     }
 }
 
-@Observable
+@Perceptible
 @MainActor
 final class FaceEnrollmentStore {
     /// Shared so the Face Lab tab and onboarding window observe and persist the same identities, not diverging copies.

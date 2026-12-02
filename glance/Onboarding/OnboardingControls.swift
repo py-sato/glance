@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Perception
 import AppKit
 
 /// The primary (accent-filled) or secondary (dark) pill button used for
@@ -24,22 +25,24 @@ struct PillButton: View {
     let action: () -> Void
 
     var body: some View {
-        let button = Button(action: action) {
-            Text(title)
-                .font(GlanceTheme.Font.button)
-                .foregroundStyle(GlanceTheme.textPrimary)
-                .frame(width: width, height: OnboardingMetrics.pillButtonHeight)
-                .background(background)
-                .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.4)
-        .disabled(!isEnabled)
+        WithPerceptionTracking {
+            let button = Button(action: action) {
+                Text(title)
+                    .font(GlanceTheme.Font.button)
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    .frame(width: width, height: OnboardingMetrics.pillButtonHeight)
+                    .background(background)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .opacity(isEnabled ? 1 : 0.4)
+            .disabled(!isEnabled)
 
-        if isDefault {
-            button.keyboardShortcut(.defaultAction)
-        } else {
-            button
+            if isDefault {
+                button.keyboardShortcut(.defaultAction)
+            } else {
+                button
+            }
         }
     }
 
@@ -57,41 +60,43 @@ struct PermissionRow: View {
     let grant: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(granted ? GlanceTheme.statusGranted : GlanceTheme.statusDenied)
-                .frame(width: OnboardingMetrics.statusDotSize, height: OnboardingMetrics.statusDotSize)
+        WithPerceptionTracking {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(granted ? GlanceTheme.statusGranted : GlanceTheme.statusDenied)
+                    .frame(width: OnboardingMetrics.statusDotSize, height: OnboardingMetrics.statusDotSize)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(GlanceTheme.Font.rowTitle)
-                    .foregroundStyle(GlanceTheme.textPrimary)
-                Text(detail)
-                    .font(GlanceTheme.Font.rowDetail)
-                    .foregroundStyle(GlanceTheme.textDetail)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(GlanceTheme.Font.rowTitle)
+                        .foregroundStyle(GlanceTheme.textPrimary)
+                    Text(detail)
+                        .font(GlanceTheme.Font.rowDetail)
+                        .foregroundStyle(GlanceTheme.textDetail)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+
+                Spacer(minLength: 4)
+
+                Button(action: grant) {
+                    Text(granted ? "Granted" : "Grant")
+                        .font(GlanceTheme.Font.grantLabel)
+                        .foregroundStyle(GlanceTheme.textPrimary)
+                        .frame(width: OnboardingMetrics.grantButtonSize.width, height: OnboardingMetrics.grantButtonSize.height)
+                        .background(GlanceTheme.surfaceRaised)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(granted)
+                .opacity(granted ? 0.6 : 1)
             }
-
-            Spacer(minLength: 4)
-
-            Button(action: grant) {
-                Text(granted ? "Granted" : "Grant")
-                    .font(GlanceTheme.Font.grantLabel)
-                    .foregroundStyle(GlanceTheme.textPrimary)
-                    .frame(width: OnboardingMetrics.grantButtonSize.width, height: OnboardingMetrics.grantButtonSize.height)
-                    .background(GlanceTheme.surfaceRaised)
-                    .clipShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(granted)
-            .opacity(granted ? 0.6 : 1)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+            .frame(height: OnboardingMetrics.permissionRowHeight)
+            .background(GlanceTheme.surface)
+            .clipShape(Capsule())
         }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity)
-        .frame(height: OnboardingMetrics.permissionRowHeight)
-        .background(GlanceTheme.surface)
-        .clipShape(Capsule())
     }
 }
 
@@ -107,41 +112,43 @@ struct CameraSelectionPill: View {
     let onSelect: (String?) -> Void
 
     var body: some View {
-        HStack {
-            Menu {
-                Button("System default") { onSelect(nil) }
-                ForEach(devices) { device in
-                    Button(device.name) { onSelect(device.id) }
+        WithPerceptionTracking {
+            HStack {
+                Menu {
+                    Button("System default") { onSelect(nil) }
+                    ForEach(devices) { device in
+                        Button(device.name) { onSelect(device.id) }
+                    }
+                } label: {
+                    Text(label)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(GlanceTheme.textPrimary)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 0)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Text(label)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(GlanceTheme.textPrimary)
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 0)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+                // Window-level accent tint otherwise paints the menu label blue.
+                .tint(GlanceTheme.textPrimary)
+                .frame(width: 220, height: 30)
+
+                Spacer(minLength: 0)
+
+                // Decorative only — the menu above is the actual tap target.
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(GlanceTheme.textSecondary)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .buttonStyle(.plain)
-            // Window-level accent tint otherwise paints the menu label blue.
-            .tint(GlanceTheme.textPrimary)
-            .frame(width: 220, height: 30)
-
-            Spacer(minLength: 0)
-
-            // Decorative only — the menu above is the actual tap target.
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(GlanceTheme.textSecondary)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity)
+            .frame(height: OnboardingMetrics.permissionRowHeight)
+            .background(GlanceTheme.surface)
+            .clipShape(Capsule())
         }
-        .padding(.trailing, 16)
-        .frame(maxWidth: .infinity)
-        .frame(height: OnboardingMetrics.permissionRowHeight)
-        .background(GlanceTheme.surface)
-        .clipShape(Capsule())
     }
 }
 
@@ -154,18 +161,20 @@ struct PillSecureField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        SecureField("", text: $text, prompt: Text(placeholder).foregroundStyle(GlanceTheme.placeholder))
-            .textFieldStyle(.plain)
-            .font(GlanceTheme.Font.passwordPlaceholder)
-            .foregroundStyle(GlanceTheme.textPrimary)
-            .focused($isFocused)
-            .onSubmit(onSubmit)
-            .background(OnboardingFieldFirstResponder(enabled: autofocus, onReady: { isFocused = true }))
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background(GlanceTheme.surface)
-            .clipShape(Capsule())
+        WithPerceptionTracking {
+            SecureField("", text: $text, prompt: Text(placeholder).foregroundStyle(GlanceTheme.placeholder))
+                .textFieldStyle(.plain)
+                .font(GlanceTheme.Font.passwordPlaceholder)
+                .foregroundStyle(GlanceTheme.textPrimary)
+                .focused($isFocused)
+                .onSubmit(onSubmit)
+                .background(OnboardingFieldFirstResponder(enabled: autofocus, onReady: { isFocused = true }))
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(GlanceTheme.surface)
+                .clipShape(Capsule())
+        }
     }
 }
 
@@ -179,18 +188,20 @@ struct PillTextField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(GlanceTheme.placeholder))
-            .textFieldStyle(.plain)
-            .font(GlanceTheme.Font.passwordPlaceholder)
-            .foregroundStyle(GlanceTheme.textPrimary)
-            .focused($isFocused)
-            .onSubmit(onSubmit)
-            .background(OnboardingFieldFirstResponder(enabled: autofocus, onReady: { isFocused = true }))
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background(GlanceTheme.surface)
-            .clipShape(Capsule())
+        WithPerceptionTracking {
+            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(GlanceTheme.placeholder))
+                .textFieldStyle(.plain)
+                .font(GlanceTheme.Font.passwordPlaceholder)
+                .foregroundStyle(GlanceTheme.textPrimary)
+                .focused($isFocused)
+                .onSubmit(onSubmit)
+                .background(OnboardingFieldFirstResponder(enabled: autofocus, onReady: { isFocused = true }))
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(GlanceTheme.surface)
+                .clipShape(Capsule())
+        }
     }
 }
 

@@ -7,36 +7,39 @@
 //
 
 import SwiftUI
+import Perception
 
 struct OnboardingNotchView: View {
     let controller: OnboardingController
 
     var body: some View {
-        ZStack {
-            switch controller.step {
-            case .intro:
-                IntroStepView(controller: controller)
-            case .permissions:
-                PermissionsStepView(controller: controller)
-            case .securityNotice:
-                SecurityNoticeStepView(controller: controller)
-            case .preSetup:
-                PreSetupStepView(controller: controller)
-            case .selectCamera:
-                SelectCameraStepView(controller: controller)
-            case .enroll:
-                EnrollStepView(controller: controller)
-            case .name:
-                NameStepView(controller: controller)
-            case .password:
-                PasswordStepView(controller: controller)
-            case .complete:
-                CompleteStepView()
+        WithPerceptionTracking {
+            ZStack {
+                switch controller.step {
+                case .intro:
+                    IntroStepView(controller: controller)
+                case .permissions:
+                    PermissionsStepView(controller: controller)
+                case .securityNotice:
+                    SecurityNoticeStepView(controller: controller)
+                case .preSetup:
+                    PreSetupStepView(controller: controller)
+                case .selectCamera:
+                    SelectCameraStepView(controller: controller)
+                case .enroll:
+                    EnrollStepView(controller: controller)
+                case .name:
+                    NameStepView(controller: controller)
+                case .password:
+                    PasswordStepView(controller: controller)
+                case .complete:
+                    CompleteStepView()
+                }
             }
+            .id(controller.step)
+            .frame(width: controller.panelSize.width, height: controller.panelSize.height)
+            .transition(stepTransition)
         }
-        .id(controller.step)
-        .frame(width: controller.panelSize.width, height: controller.panelSize.height)
-        .transition(stepTransition)
     }
 
     private var stepTransition: AnyTransition {
@@ -64,9 +67,11 @@ private struct OffsetBlurOpacity: ViewModifier {
     let opacity: Double
 
     func body(content: Content) -> some View {
-        content
-            .offset(y: offset)
-            .blur(radius: blur)
-            .opacity(opacity)
+        WithPerceptionTracking {
+            content
+                .offset(y: offset)
+                .blur(radius: blur)
+                .opacity(opacity)
+        }
     }
 }

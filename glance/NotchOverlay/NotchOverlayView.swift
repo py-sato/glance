@@ -14,6 +14,7 @@
 //
 
 import SwiftUI
+import Perception
 import AppKit
 
 /// The visible panel's current frame, relative to the fixed window's full
@@ -247,90 +248,92 @@ struct NotchOverlayView: View {
     }
 
     var body: some View {
-        ZStack {
-            Group {
-                if let onboardingController {
-                    // Onboarding's step views fill `panelSize` themselves — no shared padding here.
-                    OnboardingNotchView(controller: onboardingController)
-                } else {
-                    scanContent
+        WithPerceptionTracking {
+            ZStack {
+                Group {
+                    if let onboardingController {
+                        // Onboarding's step views fill `panelSize` themselves — no shared padding here.
+                        OnboardingNotchView(controller: onboardingController)
+                    } else {
+                        scanContent
+                    }
+                }
+                // Content dissolves (blur + fade) as the panel shrinks, rather than being
+                // abruptly clipped by the collapsing shape. Rides the animation already
+                // active on `visualIsExpanded` — no separate `.animation` needed.
+                .blur(radius: visualIsExpanded ? 0 : 40)
+                .opacity(visualIsExpanded ? 1 : 0)
+                .scaleEffect(visualIsExpanded ? 1 : 0.3)
+                .environment(\.notchPanelStyle, style)
+            }
+            .frame(width: currentSize.width, height: currentSize.height)
+            .background(Color.black)
+            .clipShape(NotchShape(topRadius: topRadius, bottomRadius: bottomRadius, style: style))
+            // Reports this panel's own current frame, relative to the fixed
+            // window's full bounds (`Self.interactiveCoordinateSpace`, declared
+            // below on the outermost frame) — restricts the window's click
+            // capture to the shape actually on screen instead of its whole
+            // fixed max-envelope frame. See `NotchWindowController.updateMousePassthrough()`.
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: InteractivePanelFramePreferenceKey.self,
+                        value: proxy.frame(in: .named(Self.interactiveCoordinateSpace))
+                    )
+                }
+            )
+            // Shadow only while expanded — otherwise it left a faint dim halo around the
+            // real notch even while "closed" in armed mode. Radius is fixed rather than
+            // growing on hover since a larger radius needs more window margin than is reserved.
+            .shadow(color: .black.opacity(visualIsExpanded ? (isHovering ? 0.55 : 0.3) : 0), radius: 9)
+            // Drives the per-step resize while onboarding is active — `visualIsExpanded`
+            // alone only fires on entering/leaving the expanded state.
+            .animation(expansionAnimation(entering: true), value: onboardingController?.panelSize)
+            .blur(radius: panelBlur)
+            // Applied after the shadow so both travel together, before `.onHover`.
+            .offset(y: verticalOffset)
+            .animation(.easeOut(duration: 0.18), value: isHovering)
+            .onHover { hovering in
+                isHovering = hovering
+                if hovering {
+                    performHapticFeedback(.generic)
+                    controller.activate()
                 }
             }
-            // Content dissolves (blur + fade) as the panel shrinks, rather than being
-            // abruptly clipped by the collapsing shape. Rides the animation already
-            // active on `visualIsExpanded` — no separate `.animation` needed.
-            .blur(radius: visualIsExpanded ? 0 : 40)
-            .opacity(visualIsExpanded ? 1 : 0)
-            .scaleEffect(visualIsExpanded ? 1 : 0.3)
-            .environment(\.notchPanelStyle, style)
-        }
-        .frame(width: currentSize.width, height: currentSize.height)
-        .background(Color.black)
-        .clipShape(NotchShape(topRadius: topRadius, bottomRadius: bottomRadius, style: style))
-        // Reports this panel's own current frame, relative to the fixed
-        // window's full bounds (`Self.interactiveCoordinateSpace`, declared
-        // below on the outermost frame) — restricts the window's click
-        // capture to the shape actually on screen instead of its whole
-        // fixed max-envelope frame. See `NotchWindowController.updateMousePassthrough()`.
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(
-                    key: InteractivePanelFramePreferenceKey.self,
-                    value: proxy.frame(in: .named(Self.interactiveCoordinateSpace))
-                )
+            .onAppear {
+                // Sync without animating — nothing to animate from on first appearance.
+                visualIsExpanded = targetIsExpanded
+                visualIsPositioned = targetIsPositioned
+                updateScanPulse()
+                updateMinimalLock()
             }
-        )
-        // Shadow only while expanded — otherwise it left a faint dim halo around the
-        // real notch even while "closed" in armed mode. Radius is fixed rather than
-        // growing on hover since a larger radius needs more window margin than is reserved.
-        .shadow(color: .black.opacity(visualIsExpanded ? (isHovering ? 0.55 : 0.3) : 0), radius: 9)
-        // Drives the per-step resize while onboarding is active — `visualIsExpanded`
-        // alone only fires on entering/leaving the expanded state.
-        .animation(expansionAnimation(entering: true), value: onboardingController?.panelSize)
-        .blur(radius: panelBlur)
-        // Applied after the shadow so both travel together, before `.onHover`.
-        .offset(y: verticalOffset)
-        .animation(.easeOut(duration: 0.18), value: isHovering)
-        .onHover { hovering in
-            isHovering = hovering
-            if hovering {
-                performHapticFeedback(.generic)
-                controller.activate()
+            .onDisappear {
+                scanPulseTask?.cancel()
+                scanPulseTask = nil
+                lockUnlockTask?.cancel()
+                lockUnlockTask = nil
             }
-        }
-        .onAppear {
-            // Sync without animating — nothing to animate from on first appearance.
-            visualIsExpanded = targetIsExpanded
-            visualIsPositioned = targetIsPositioned
-            updateScanPulse()
-            updateMinimalLock()
-        }
-        .onDisappear {
-            scanPulseTask?.cancel()
-            scanPulseTask = nil
-            lockUnlockTask?.cancel()
-            lockUnlockTask = nil
-        }
-        .onChange(of: controller.phase) { _, newPhase in
-            scheduleChoreography()
-            updateScanPulse()
-            updateMinimalLock()
-            if newPhase == .success {
-                performHapticFeedback(.levelChange)
+            .onChangeCompat(of: controller.phase) { _, newPhase in
+                scheduleChoreography()
+                updateScanPulse()
+                updateMinimalLock()
+                if newPhase == .success {
+                    performHapticFeedback(.levelChange)
+                }
             }
-        }
-        .onChange(of: controller.isPillDocked) { _, _ in scheduleChoreography() }
-        .frame(
-            width: NotchGeometry.windowSize(for: style).width,
-            height: NotchGeometry.windowSize(for: style).height,
-            alignment: .top
-        )
-        // Anchored on this outermost, full-window-sized frame so the panel's
-        // reported frame above is directly comparable to the hosting view's
-        // own bounds — see `NotchWindowController.updateMousePassthrough()`.
-        .coordinateSpace(name: Self.interactiveCoordinateSpace)
-        .onPreferenceChange(InteractivePanelFramePreferenceKey.self) { rect in
-            controller.updateInteractiveContentRect(rect)
+            .onChangeCompat(of: controller.isPillDocked) { _, _ in scheduleChoreography() }
+            .frame(
+                width: NotchGeometry.windowSize(for: style).width,
+                height: NotchGeometry.windowSize(for: style).height,
+                alignment: .top
+            )
+            // Anchored on this outermost, full-window-sized frame so the panel's
+            // reported frame above is directly comparable to the hosting view's
+            // own bounds — see `NotchWindowController.updateMousePassthrough()`.
+            .coordinateSpace(name: Self.interactiveCoordinateSpace)
+            .onPreferenceChange(InteractivePanelFramePreferenceKey.self) { rect in
+                controller.updateInteractiveContentRect(rect)
+            }
         }
     }
 

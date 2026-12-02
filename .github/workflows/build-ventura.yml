@@ -1,0 +1,75 @@
+name: Build (macOS 13+ / Ventura)
+
+on:
+  push:
+    branches: [ventura]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode-26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XC" ] && XC=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          sw_vers
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project glance.xcodeproj \
+            -scheme glance \
+            -configuration Release \
+            -derivedDataPath build \
+            -destination 'generic/platform=macOS' \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
+            ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGN_ENTITLEMENTS=ci/adhoc.entitlements \
+            OTHER_CODE_SIGN_FLAGS="--timestamp=none" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*(available|deprecated)|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: Verify app
+        run: |
+          APP=build/Build/Products/Release/glance.app
+          ls "$APP" || APP=$(find build/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
+          echo "APP=$APP" >> $GITHUB_ENV
+          plutil -p "$APP/Contents/Info.plist" | grep -E "LSMinimumSystemVersion|CFBundleShortVersionString|CFBundleIdentifier"
+          lipo -info "$APP/Contents/MacOS/"*
+          codesign -dv --entitlements - "$APP" 2>&1 | head -30
+          # The bundled model must be compiled for macOS 13 (spec <= 7).
+          find "$APP" -name "*.mlmodelc" -maxdepth 4
+          # Anything in the binary still requiring > macOS 13?
+          otool -l "$APP/Contents/MacOS/"* | grep -A4 LC_BUILD_VERSION | head -20
+
+      - name: Make DMG
+        run: |
+          mkdir -p dmg
+          cp -R "$APP" dmg/Glance.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Glance (Ventura)" -srcfolder dmg -ov -format UDZO Glance-1.2.0-ventura.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glance-1.2.0-ventura-dmg
+          path: Glance-1.2.0-ventura.dmg

@@ -6,6 +6,7 @@
 //  cutout (nothing may be drawn there); for `.pill` it's just negative space.
 
 import SwiftUI
+import Perception
 
 struct MinimalUnlockView: View {
     let media: ScanMedia
@@ -22,30 +23,32 @@ struct MinimalUnlockView: View {
     var pulseOpacity: Double = 1
 
     var body: some View {
-        HStack(spacing: 0) {
-            Image(systemName: isUnlocked ? "lock.open.fill" : "lock.fill")
-                .font(.system(size: lockIconSize, weight: .semibold))
-                .foregroundStyle(GlanceTheme.textPrimary)
-                // The explicit `.animation` below is required: the phase change that flips
-                // `isUnlocked` isn't itself wrapped in an animation transaction.
-                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
-                .animation(
-                    .smooth(duration: NotchGeometry.minimalLockAnimationDuration),
-                    value: isUnlocked
-                )
-                .frame(width: mediaWidth)
+        WithPerceptionTracking {
+            HStack(spacing: 0) {
+                Image(systemName: isUnlocked ? "lock.open.fill" : "lock.fill")
+                    .font(.system(size: lockIconSize, weight: .semibold))
+                    .foregroundStyle(GlanceTheme.textPrimary)
+                    // The explicit `.animation` below is required: the phase change that flips
+                    // `isUnlocked` isn't itself wrapped in an animation transaction.
+                    .symbolMagicReplaceTransitionCompat()
+                    .animation(
+                        Animation.smoothCompat(duration: NotchGeometry.minimalLockAnimationDuration),
+                        value: isUnlocked
+                    )
+                    .frame(width: mediaWidth)
 
-            Spacer(minLength: 0)
+                Spacer(minLength: 0)
 
-            ScanAnimationView(media: media)
-                .padding(.vertical, mediaVerticalInset)
-                .frame(width: mediaWidth)
-                // Scoped to the video alone — the lock icon on the left
-                // must stay steady while this breathes.
-                .scaleEffect(pulseScale)
-                .opacity(pulseOpacity)
-                .padding(.trailing, 4)
+                ScanAnimationView(media: media)
+                    .padding(.vertical, mediaVerticalInset)
+                    .frame(width: mediaWidth)
+                    // Scoped to the video alone — the lock icon on the left
+                    // must stay steady while this breathes.
+                    .scaleEffect(pulseScale)
+                    .opacity(pulseOpacity)
+                    .padding(.trailing, 4)
+            }
+            .padding(.horizontal, edgeInset)
         }
-        .padding(.horizontal, edgeInset)
     }
 }

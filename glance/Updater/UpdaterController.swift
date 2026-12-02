@@ -8,10 +8,10 @@
 //
 
 import AppKit
-import Observation
+import Perception
 import Sparkle
 
-@Observable
+@Perceptible
 @MainActor
 final class UpdaterController {
     private let controller: SPUStandardUpdaterController

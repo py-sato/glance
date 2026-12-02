@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Perception
 
 enum OnboardingMetrics {
     /// Shared spring for both the notch panel's resize and the step content's
@@ -255,9 +256,11 @@ private struct OnboardingContentHorizontalPadding: ViewModifier {
     @Environment(\.notchPanelStyle) private var style
 
     func body(content: Content) -> some View {
-        content
-            .padding(.leading, OnboardingMetrics.contentLeadingInset(for: style))
-            .padding(.trailing, OnboardingMetrics.contentTrailingInset(for: style))
+        WithPerceptionTracking {
+            content
+                .padding(.leading, OnboardingMetrics.contentLeadingInset(for: style))
+                .padding(.trailing, OnboardingMetrics.contentTrailingInset(for: style))
+        }
     }
 }
 
@@ -265,9 +268,11 @@ private struct OnboardingContentPadding: ViewModifier {
     @Environment(\.notchPanelStyle) private var style
 
     func body(content: Content) -> some View {
-        content
-            .onboardingContentHorizontalPadding()
-            .padding(.top, OnboardingMetrics.titleTopInset(for: style))
-            .padding(.bottom, OnboardingMetrics.contentBottomInset(for: style))
+        WithPerceptionTracking {
+            content
+                .onboardingContentHorizontalPadding()
+                .padding(.top, OnboardingMetrics.titleTopInset(for: style))
+                .padding(.bottom, OnboardingMetrics.contentBottomInset(for: style))
+        }
     }
 }

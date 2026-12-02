@@ -7,41 +7,66 @@
 
 import SwiftUI
 
+/// Picks the App type at runtime: `.defaultLaunchBehavior` / `.restorationBehavior` are macOS 15-only scene
+/// modifiers, and SceneBuilder can't branch on availability, so older systems get a twin without them.
 @main
+enum GlanceMain {
+    static func main() {
+        if #available(macOS 15.0, *) {
+            glanceApp.main()
+        } else {
+            glanceLegacyApp.main()
+        }
+    }
+}
+
+/// Shared Settings `Window` scene content, plus binding of SwiftUI's `openWindow` into the AppDelegate.
+@MainActor
+private func makeSettingsWindow(appDelegate: AppDelegate, openWindow: OpenWindowAction) -> some Scene {
+    let open = openWindow
+    let delegate = appDelegate
+    DispatchQueue.main.async {
+        delegate.bindOpenWindowAction { open(id: SettingsWindowCompat.sceneID) }
+    }
+    return Window("Glance Settings", id: SettingsWindowCompat.sceneID) {
+        SettingsWindowView(environment: appDelegate.environment)
+            .onAppear {
+                delegate.bindOpenWindowAction { open(id: SettingsWindowCompat.sceneID) }
+            }
+    }
+    // Deliberately no `.windowResizability(.contentSize)`: it kept re-deriving the window size from the titlebar band,
+    // growing the window whenever that band's height changed. Size is set once by WindowConfiguringView instead.
+    //
+    // Creates the window at its final size from the start. WindowConfiguringView only applies the size a runloop after
+    // the window first draws, so without this the first frame showed SwiftUI's own guess (much wider, much shorter).
+    .defaultSize(SettingsMetrics.windowSize)
+    .windowStyle(.hiddenTitleBar)
+    .defaultPosition(.center)
+}
+
+@available(macOS 15.0, *)
 struct glanceApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// Only reliable way to reopen a `Window` scene once its `NSWindow` has fully closed.
     @Environment(\.openWindow) private var openWindow
 
+    /// Suppressed so Settings doesn't appear on launch/restore.
     var body: some Scene {
-        settingsWindow
+        makeSettingsWindow(appDelegate: appDelegate, openWindow: openWindow)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
     }
+}
 
-    /// Suppressed so Settings doesn't appear on launch/restore. `openWindow` is captured here, not in `onAppear`, since the
-    /// window may never have appeared before the menu bar needs to open it.
-    private var settingsWindow: some Scene {
-        let open = openWindow
-        let delegate = appDelegate
-        DispatchQueue.main.async {
-            delegate.bindOpenWindowAction { open(id: "settings") }
-        }
-        return Window("Glance Settings", id: "settings") {
-            SettingsWindowView(environment: appDelegate.environment)
-                .onAppear {
-                    delegate.bindOpenWindowAction { open(id: "settings") }
-                }
-        }
-        // Deliberately no `.windowResizability(.contentSize)`: it kept re-deriving the window size from the titlebar band,
-        // growing the window whenever that band's height changed. Size is set once by WindowConfiguringView instead.
-        //
-        // Creates the window at its final size from the start. WindowConfiguringView only applies the size a runloop after
-        // the window first draws, so without this the first frame showed SwiftUI's own guess (much wider, much shorter).
-        .defaultSize(SettingsMetrics.windowSize)
-        .windowStyle(.hiddenTitleBar)
-        .defaultPosition(.center)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
+/// macOS 13–14: same scene without the 15-only modifiers; `SettingsWindowCompat.suppressAtLaunch()` (called from
+/// `applicationDidFinishLaunching`) closes the window SwiftUI opens at launch instead.
+struct glanceLegacyApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Scene {
+        makeSettingsWindow(appDelegate: appDelegate, openWindow: openWindow)
     }
 }
 
@@ -76,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        SettingsWindowCompat.suppressAtLaunch()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         // Custom mark, not an SF Symbol; `isTemplate` is cheap insurance against a plain black-square render.
         let icon = NSImage(named: "MenuBarIcon")

@@ -96,6 +96,9 @@ struct NotchShape: Shape {
         let limit = min(rect.width, rect.height) / 2
         let top = max(0, min(topRadius, limit))
         let bottom = max(0, min(bottomRadius, limit))
+        guard #available(macOS 14.0, *) else {
+            return Self.legacyPillPath(in: rect, top: top, bottom: bottom)
+        }
         return UnevenRoundedRectangle(
             topLeadingRadius: top,
             bottomLeadingRadius: bottom,
@@ -103,6 +106,25 @@ struct NotchShape: Shape {
             topTrailingRadius: top,
             style: .continuous
         ).path(in: rect)
+    }
+
+    /// macOS 13 has no `UnevenRoundedRectangle`; same shape with circular-ish (quad) corners.
+    private static func legacyPillPath(in rect: CGRect, top: CGFloat, bottom: CGFloat) -> Path {
+        if abs(top - bottom) < 0.5 {
+            return RoundedRectangle(cornerRadius: top, style: .continuous).path(in: rect)
+        }
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + top, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + top), control: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - bottom))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - bottom, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + bottom, y: rect.maxY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - bottom), control: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + top))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + top, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -131,6 +153,8 @@ private enum ContinuousCorner {
     /// `bodyRect` is the notch's inset-by-flare body, so extracted points already land
     /// on our own edges. Returns `nil` if a future OS version changes how the corner is emitted.
     static func bottomCorners(bodyRect: CGRect, radius: CGFloat) -> BottomCorners? {
+        // macOS 13: no UnevenRoundedRectangle — caller falls back to the quad-curve approximation.
+        guard #available(macOS 14.0, *) else { return nil }
         let reference = UnevenRoundedRectangle(
             topLeadingRadius: 0,
             bottomLeadingRadius: radius,

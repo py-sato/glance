@@ -7,7 +7,7 @@
 
 @preconcurrency import AVFoundation
 import CoreImage
-import Observation
+import Perception
 
 enum CameraPermission {
     case notDetermined
@@ -23,7 +23,7 @@ struct CameraFrame {
     let sourceSize: CGSize
 }
 
-@Observable
+@Perceptible
 @MainActor
 final class CameraManager: NSObject {
     private(set) var permission: CameraPermission = .notDetermined

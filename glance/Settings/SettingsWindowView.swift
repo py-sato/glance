@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import Perception
 
 /// A closure `onPreferenceChange` can actually consume — that API requires
 /// `Value: Equatable`, which a bare closure can never be. Equality is by
@@ -34,18 +35,19 @@ struct SettingsWindowView: View {
     let environment: AppEnvironment
     @State private var selection: SettingsTab = .general
     @State private var headerTrailingAction: HeaderAction?
-    @Environment(\.dismissWindow) private var dismissWindow
 
     /// Defense-in-depth, not the primary gate: Settings is `.suppressed` at
     /// launch and `AppDelegate.revealSettingsWindow()` refuses to open it
     /// while onboarding is incomplete. A real user should never hit this
     /// branch, only a blank frame before `dismissWindow` closes it.
     var body: some View {
-        if GlanceSettings.shared.hasCompletedOnboarding {
-            settingsContent
-        } else {
-            Color.clear
-                .onAppear { dismissWindow(id: "settings") }
+        WithPerceptionTracking {
+            if GlanceSettings.shared.hasCompletedOnboarding {
+                settingsContent
+            } else {
+                Color.clear
+                    .onAppear { SettingsWindowCompat.close() }
+            }
         }
     }
 

@@ -8,7 +8,7 @@
 import Foundation
 import AppKit
 import CoreGraphics
-import Observation
+import Perception
 
 /// Which signal most recently fired — `withObservationTracking`'s `onChange` doesn't say which property changed, so observers
 /// read this alongside the monotonic `eventCount` to tell events apart.
@@ -20,7 +20,7 @@ enum LockEventKind {
     case wake
 }
 
-@Observable
+@Perceptible
 final class LockMonitor {
     /// NOT trustworthy alone: any same-user process can post these distributed notifications, and this process can be
     /// suspended before one is delivered (e.g. lid-close sleep racing a lock). UI/trigger signal only, never a security gate.

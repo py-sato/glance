@@ -8,10 +8,11 @@
 //
 
 import SwiftUI
+import Perception
 
 struct YourFaceSettingsPage: View {
     let environment: AppEnvironment
-    @Bindable private var store = FaceEnrollmentStore.shared
+    @Perception.Bindable private var store = FaceEnrollmentStore.shared
 
     @State private var sessionError: String?
     @State private var isUnlocking = false
@@ -46,48 +47,50 @@ struct YourFaceSettingsPage: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            lockedState
-                .opacity(stateKind == .locked ? 1 : 0)
-                .allowsHitTesting(stateKind == .locked)
-                .accessibilityHidden(stateKind != .locked)
+        WithPerceptionTracking {
+            ZStack(alignment: .top) {
+                lockedState
+                    .opacity(stateKind == .locked ? 1 : 0)
+                    .allowsHitTesting(stateKind == .locked)
+                    .accessibilityHidden(stateKind != .locked)
 
-            unreadableState
-                .opacity(stateKind == .unreadable ? 1 : 0)
-                .allowsHitTesting(stateKind == .unreadable)
-                .accessibilityHidden(stateKind != .unreadable)
+                unreadableState
+                    .opacity(stateKind == .unreadable ? 1 : 0)
+                    .allowsHitTesting(stateKind == .unreadable)
+                    .accessibilityHidden(stateKind != .unreadable)
 
-            notEnrolledState
-                .opacity(stateKind == .notEnrolled ? 1 : 0)
-                .allowsHitTesting(stateKind == .notEnrolled)
-                .accessibilityHidden(stateKind != .notEnrolled)
+                notEnrolledState
+                    .opacity(stateKind == .notEnrolled ? 1 : 0)
+                    .allowsHitTesting(stateKind == .notEnrolled)
+                    .accessibilityHidden(stateKind != .notEnrolled)
 
-            enrolledState
-                .opacity(stateKind == .enrolled ? 1 : 0)
-                .allowsHitTesting(stateKind == .enrolled)
-                .accessibilityHidden(stateKind != .enrolled)
-        }
-        .animation(SettingsMetrics.stateTransitionAnimation, value: stateKind)
-        .onAppear { store.reloadIfUnlocked() }
-        // The enrollment flow runs in the notch, outside this view's
-        // hierarchy, so nothing else prompts a re-check once it closes.
-        .onChange(of: NotchOverlayController.shared.phase) { _, newPhase in
-            guard newPhase == .closed else { return }
-            store.reloadIfUnlocked()
-        }
-        .confirmationDialog(
-            "Delete this enrolled face?",
-            isPresented: Binding(
-                get: { identityPendingDeletion != nil },
-                set: { if !$0 { identityPendingDeletion = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: identityPendingDeletion
-        ) { identity in
-            Button("Delete", role: .destructive) { delete(identity) }
-            Button("Cancel", role: .cancel) { identityPendingDeletion = nil }
-        } message: { identity in
-            Text("\"\(identity.name)\" will stop being recognized until you enroll them again.")
+                enrolledState
+                    .opacity(stateKind == .enrolled ? 1 : 0)
+                    .allowsHitTesting(stateKind == .enrolled)
+                    .accessibilityHidden(stateKind != .enrolled)
+            }
+            .animation(SettingsMetrics.stateTransitionAnimation, value: stateKind)
+            .onAppear { store.reloadIfUnlocked() }
+            // The enrollment flow runs in the notch, outside this view's
+            // hierarchy, so nothing else prompts a re-check once it closes.
+            .onChangeCompat(of: NotchOverlayController.shared.phase) { _, newPhase in
+                guard newPhase == .closed else { return }
+                store.reloadIfUnlocked()
+            }
+            .confirmationDialog(
+                "Delete this enrolled face?",
+                isPresented: Binding(
+                    get: { identityPendingDeletion != nil },
+                    set: { if !$0 { identityPendingDeletion = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: identityPendingDeletion
+            ) { identity in
+                Button("Delete", role: .destructive) { delete(identity) }
+                Button("Cancel", role: .cancel) { identityPendingDeletion = nil }
+            } message: { identity in
+                Text("\"\(identity.name)\" will stop being recognized until you enroll them again.")
+            }
         }
     }
 
@@ -300,44 +303,46 @@ private struct IdentityCard: View {
     }
 
     var body: some View {
-        SettingsGroup {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 8) {
-                    namePill
-                    .padding(.leading, -2)
-                    Spacer(minLength: 8)
-                    GlanceToggle(isOn: $isEnabled)
-                }
+        WithPerceptionTracking {
+            SettingsGroup {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 8) {
+                        namePill
+                        .padding(.leading, -2)
+                        Spacer(minLength: 8)
+                        GlanceToggle(isOn: $isEnabled)
+                    }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(qualityCaption)
-                        .font(.system(size: 12))
-                        .foregroundStyle(SettingsMetrics.textTertiary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(qualityCaption)
+                            .font(.system(size: 12))
+                            .foregroundStyle(SettingsMetrics.textTertiary)
 
-                    HStack(alignment: .center, spacing: 8) {
-                        QualityTickStrip(samples: identity.samples)
-                        .padding(.leading, 2)
-                        Spacer(minLength: 12)
-                        PillActionButton(title: "Recapture", action: recapture)
-                            .disabled(!canStartFlow)
-                            .opacity(canStartFlow ? 1 : 0.4)
-                        PillIconButton(systemImage: "trash", action: delete)
-                            .help("Delete \(identity.name)")
+                        HStack(alignment: .center, spacing: 8) {
+                            QualityTickStrip(samples: identity.samples)
+                            .padding(.leading, 2)
+                            Spacer(minLength: 12)
+                            PillActionButton(title: "Recapture", action: recapture)
+                                .disabled(!canStartFlow)
+                                .opacity(canStartFlow ? 1 : 0.4)
+                            PillIconButton(systemImage: "trash", action: delete)
+                                .help("Delete \(identity.name)")
+                        }
+                    }
+                    // Dimmed rather than hidden while switched off: the person
+                    // is still enrolled, just not being matched against.
+                    .opacity(isEnabled ? 1 : 0.45)
+
+                    if isStale {
+                        Text("Captured with a different recognition model — recapture before this face can unlock your Mac.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsMetrics.qualityFairColor)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                // Dimmed rather than hidden while switched off: the person
-                // is still enrolled, just not being matched against.
-                .opacity(isEnabled ? 1 : 0.45)
-
-                if isStale {
-                    Text("Captured with a different recognition model — recapture before this face can unlock your Mac.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(SettingsMetrics.qualityFairColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-            .padding(.vertical, 12)
         }
     }
 
@@ -365,18 +370,20 @@ private struct QualityTickStrip: View {
     let samples: [FaceSample]
 
     var body: some View {
-        HStack(spacing: SettingsMetrics.qualityTickSpacing) {
-            ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
-                Capsule()
-                    .fill(color(for: sample.qualityTier))
-                    // maxWidth, not fixed, so more samples than a guided
-                    // enrollment's 18 compress instead of overflowing.
-                    .frame(maxWidth: SettingsMetrics.qualityTickWidth)
+        WithPerceptionTracking {
+            HStack(spacing: SettingsMetrics.qualityTickSpacing) {
+                ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
+                    Capsule()
+                        .fill(color(for: sample.qualityTier))
+                        // maxWidth, not fixed, so more samples than a guided
+                        // enrollment's 18 compress instead of overflowing.
+                        .frame(maxWidth: SettingsMetrics.qualityTickWidth)
+                }
             }
+            .frame(width: stripWidth, height: SettingsMetrics.qualityTickHeight, alignment: .leading)
+            .accessibilityElement()
+            .accessibilityLabel("Capture quality for \(samples.count) samples")
         }
-        .frame(width: stripWidth, height: SettingsMetrics.qualityTickHeight, alignment: .leading)
-        .accessibilityElement()
-        .accessibilityLabel("Capture quality for \(samples.count) samples")
     }
 
     /// Fixed rather than flexible: this strip shares a row with a `Spacer`
@@ -407,19 +414,21 @@ private struct PillActionButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(SettingsMetrics.textPrimary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(SettingsMetrics.neutralButtonFill)
-                .overlay(
-                    Capsule().strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-                )
-                .clipShape(Capsule())
+        WithPerceptionTracking {
+            Button(action: action) {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(SettingsMetrics.textPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(SettingsMetrics.neutralButtonFill)
+                    .overlay(
+                        Capsule().strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+                    )
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -429,17 +438,19 @@ private struct PillIconButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 12))
-                .foregroundStyle(SettingsMetrics.textPrimary)
-                .frame(width: 28, height: 28)
-                .background(SettingsMetrics.neutralButtonFill)
-                .overlay(
-                    Circle().strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-                )
-                .clipShape(Circle())
+        WithPerceptionTracking {
+            Button(action: action) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12))
+                    .foregroundStyle(SettingsMetrics.textPrimary)
+                    .frame(width: 28, height: 28)
+                    .background(SettingsMetrics.neutralButtonFill)
+                    .overlay(
+                        Circle().strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+                    )
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 }

@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import Perception
 private struct TabFramePreferenceKey: PreferenceKey {
     static var defaultValue: [SettingsTab: CGRect] = [:]
     static func reduce(value: inout [SettingsTab: CGRect], nextValue: () -> [SettingsTab: CGRect]) {
@@ -28,41 +29,43 @@ struct SettingsTabBar: View {
     private static let coordinateSpace = "SettingsTabBar"
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if let frame = tabFrames[selection] {
-                Capsule()
-                    .fill(SettingsMetrics.selectedPillColor)
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(SettingsMetrics.selectedPillBorder, lineWidth: 1)
-                    )
-                    .frame(width: frame.width, height: frame.height)
-                    .offset(x: frame.minX, y: frame.minY)
-                    .transition(.opacity)
-            }
+        WithPerceptionTracking {
+            ZStack(alignment: .topLeading) {
+                if let frame = tabFrames[selection] {
+                    Capsule()
+                        .fill(SettingsMetrics.selectedPillColor)
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(SettingsMetrics.selectedPillBorder, lineWidth: 1)
+                        )
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.minX, y: frame.minY)
+                        .transition(.opacity)
+                }
 
-            HStack(spacing: 0) {
-                ForEach(SettingsTab.visibleTabs(includingDebug: isDebugSectionRevealed)) { tab in
-                    item(tab)
+                HStack(spacing: 0) {
+                    ForEach(SettingsTab.visibleTabs(includingDebug: isDebugSectionRevealed)) { tab in
+                        item(tab)
+                    }
                 }
             }
-        }
-        .coordinateSpace(name: Self.coordinateSpace)
-        .padding(.horizontal, SettingsMetrics.tabBarHorizontalPadding)
-        .frame(height: SettingsMetrics.tabBarHeight)
-        .background {
-            Capsule()
-                .fill(.regularMaterial)
-            Capsule()
-                .fill(SettingsMetrics.tabBarTint)
-        }
-        .overlay(
-            Capsule()
-                .strokeBorder(SettingsMetrics.tabBarBorder, lineWidth: 1)
-        )
-        .onPreferenceChange(TabFramePreferenceKey.self) { frames in
-            withAnimation(SettingsMetrics.tabSelectionAnimation) {
-                tabFrames = frames
+            .coordinateSpace(name: Self.coordinateSpace)
+            .padding(.horizontal, SettingsMetrics.tabBarHorizontalPadding)
+            .frame(height: SettingsMetrics.tabBarHeight)
+            .background {
+                Capsule()
+                    .fill(.regularMaterial)
+                Capsule()
+                    .fill(SettingsMetrics.tabBarTint)
+            }
+            .overlay(
+                Capsule()
+                    .strokeBorder(SettingsMetrics.tabBarBorder, lineWidth: 1)
+            )
+            .onPreferenceChange(TabFramePreferenceKey.self) { frames in
+                withAnimation(SettingsMetrics.tabSelectionAnimation) {
+                    tabFrames = frames
+                }
             }
         }
     }
@@ -111,22 +114,24 @@ private struct SettingsTabGlyph: View {
     let icon: SettingsTabIcon
 
     var body: some View {
-        Group {
-            switch icon {
-            case .system(let name):
-                Image(systemName: name)
-                    .font(.system(size: SettingsMetrics.tabGlyphSize, weight: .medium))
-            case .asset(let name):
-                Image(name)
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: SettingsMetrics.tabGlyphSize + 1, height: SettingsMetrics.tabGlyphSize + 1)
-                    .offset(y: 1)
+        WithPerceptionTracking {
+            Group {
+                switch icon {
+                case .system(let name):
+                    Image(systemName: name)
+                        .font(.system(size: SettingsMetrics.tabGlyphSize, weight: .medium))
+                case .asset(let name):
+                    Image(name)
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: SettingsMetrics.tabGlyphSize + 1, height: SettingsMetrics.tabGlyphSize + 1)
+                        .offset(y: 1)
+                }
             }
+            // Fixed box so glyphs of different widths space evenly along the bar.
+            .frame(width: SettingsMetrics.tabGlyphSize + 4, height: SettingsMetrics.tabGlyphSize + 4)
         }
-        // Fixed box so glyphs of different widths space evenly along the bar.
-        .frame(width: SettingsMetrics.tabGlyphSize + 4, height: SettingsMetrics.tabGlyphSize + 4)
     }
 }
 
@@ -138,10 +143,12 @@ private struct TabLabelRevealModifier: ViewModifier {
     var progress: CGFloat
 
     func body(content: Content) -> some View {
-        content
-            .opacity(progress)
-            .blur(radius: (1 - progress) * SettingsMetrics.tabLabelRevealBlur)
-            .offset(x: (1 - progress) * -SettingsMetrics.tabLabelRevealOffset)
+        WithPerceptionTracking {
+            content
+                .opacity(progress)
+                .blur(radius: (1 - progress) * SettingsMetrics.tabLabelRevealBlur)
+                .offset(x: (1 - progress) * -SettingsMetrics.tabLabelRevealOffset)
+        }
     }
 }
 

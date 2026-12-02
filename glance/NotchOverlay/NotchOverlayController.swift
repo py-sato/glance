@@ -11,9 +11,9 @@
 
 import AppKit
 import SwiftUI
-import Observation
+import Perception
 
-@Observable
+@Perceptible
 @MainActor
 final class NotchOverlayController {
     /// One overlay window for the whole app — sharing one instance guarantees

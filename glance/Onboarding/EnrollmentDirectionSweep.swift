@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Perception
 
 enum EnrollmentSweepDirection: CaseIterable, Hashable {
     case left, right, up, down, topLeft, topRight, bottomLeft, bottomRight
@@ -59,21 +60,23 @@ struct EnrollmentDirectionSweep: View {
     let direction: EnrollmentSweepDirection
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                ForEach(Self.specs) { spec in
-                    SweepStreak(
-                        spec: spec,
-                        direction: direction,
-                        canvasSize: geo.size
-                    )
+        WithPerceptionTracking {
+            GeometryReader { geo in
+                ZStack {
+                    ForEach(Self.specs) { spec in
+                        SweepStreak(
+                            spec: spec,
+                            direction: direction,
+                            canvasSize: geo.size
+                        )
+                    }
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .opacity(OnboardingMetrics.sweepMasterOpacity)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .opacity(OnboardingMetrics.sweepMasterOpacity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -224,16 +227,18 @@ private struct SweepMovingContainer<Content: View>: View, Animatable {
     }
 
     var body: some View {
-        let t = min(max(progress, 0), 1)
-        let point = geometry.point(at: t)
-        let cx = geometry.canvasSize.width / 2
-        let cy = geometry.canvasSize.height / 2
-        // Rotate first, then translate — rotating after offset would spin the translation
-        // around the screen center and send most directions the wrong way.
-        content
-            .rotationEffect(.radians(geometry.heading(at: t) + geometry.rotationDrift * t))
-            .offset(x: point.x - cx, y: point.y - cy)
-            .opacity(geometry.opacity(at: t, peak: peakOpacity, fadeOutAt: fadeOutAt))
+        WithPerceptionTracking {
+            let t = min(max(progress, 0), 1)
+            let point = geometry.point(at: t)
+            let cx = geometry.canvasSize.width / 2
+            let cy = geometry.canvasSize.height / 2
+            // Rotate first, then translate — rotating after offset would spin the translation
+            // around the screen center and send most directions the wrong way.
+            content
+                .rotationEffect(.radians(geometry.heading(at: t) + geometry.rotationDrift * t))
+                .offset(x: point.x - cx, y: point.y - cy)
+                .opacity(geometry.opacity(at: t, peak: peakOpacity, fadeOutAt: fadeOutAt))
+        }
     }
 }
 
@@ -247,15 +252,17 @@ private struct SweepStreak: View {
     @State private var progress: Double = 0
 
     var body: some View {
-        let geometry = SweepGeometry(spec: spec, direction: direction, canvasSize: canvasSize)
-        SweepMovingContainer(
-            progress: progress,
-            geometry: geometry,
-            peakOpacity: spec.peakOpacity,
-            fadeOutAt: spec.fadeOutAt,
-            content: layers(length: geometry.length)
-        )
-        .onAppear { runSweep() }
+        WithPerceptionTracking {
+            let geometry = SweepGeometry(spec: spec, direction: direction, canvasSize: canvasSize)
+            SweepMovingContainer(
+                progress: progress,
+                geometry: geometry,
+                peakOpacity: spec.peakOpacity,
+                fadeOutAt: spec.fadeOutAt,
+                content: layers(length: geometry.length)
+            )
+            .onAppear { runSweep() }
+        }
     }
 
     private func layers(length: CGFloat) -> some View {
@@ -372,22 +379,24 @@ private struct SweepStreak: View {
         private let directions = EnrollmentSweepDirection.allCases
 
         var body: some View {
-            ZStack(alignment: .topLeading) {
-                Color.black
-                EnrollmentDirectionSweep(direction: directions[index])
-                    .id(directions[index])
-                    .transition(.opacity)
-                    .animation(.easeInOut(duration: OnboardingMetrics.sweepDirectionCrossfade), value: index)
-                Text(directions[index].previewLabel)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .padding(16)
-            }
-            .frame(width: 900, height: 560)
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(4.2))
-                    index = (index + 1) % directions.count
+            WithPerceptionTracking {
+                ZStack(alignment: .topLeading) {
+                    Color.black
+                    EnrollmentDirectionSweep(direction: directions[index])
+                        .id(directions[index])
+                        .transition(.opacity)
+                        .animation(.easeInOut(duration: OnboardingMetrics.sweepDirectionCrossfade), value: index)
+                    Text(directions[index].previewLabel)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .padding(16)
+                }
+                .frame(width: 900, height: 560)
+                .task {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(4.2))
+                        index = (index + 1) % directions.count
+                    }
                 }
             }
         }

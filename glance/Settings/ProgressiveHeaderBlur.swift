@@ -19,6 +19,7 @@
 //
 
 import SwiftUI
+import Perception
 
 struct ProgressiveHeaderBlur: View {
     var height: CGFloat
@@ -32,26 +33,28 @@ struct ProgressiveHeaderBlur: View {
     ]
 
     var body: some View {
-        ZStack(alignment: .top) {
-            ForEach(Array(Self.materials.enumerated()), id: \.offset) { index, material in
-                let fadeEnd = 1 - CGFloat(index) / CGFloat(Self.materials.count)
-                Rectangle()
-                    .fill(material)
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .black, location: 0),
-                                .init(color: .clear, location: fadeEnd),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
+        WithPerceptionTracking {
+            ZStack(alignment: .top) {
+                ForEach(Array(Self.materials.enumerated()), id: \.offset) { index, material in
+                    let fadeEnd = 1 - CGFloat(index) / CGFloat(Self.materials.count)
+                    Rectangle()
+                        .fill(material)
+                        .mask(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .black, location: 0),
+                                    .init(color: .clear, location: fadeEnd),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
                         )
-                    )
+                }
             }
+            .frame(height: height)
+            // Purely decorative — never intercept clicks meant for the header
+            // buttons layered on top of it or rows scrolling underneath.
+            .allowsHitTesting(false)
         }
-        .frame(height: height)
-        // Purely decorative — never intercept clicks meant for the header
-        // buttons layered on top of it or rows scrolling underneath.
-        .allowsHitTesting(false)
     }
 }

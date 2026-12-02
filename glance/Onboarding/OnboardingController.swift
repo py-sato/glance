@@ -11,7 +11,7 @@
 //
 
 import Foundation
-import Observation
+import Perception
 import AVFoundation
 import AppKit
 import SwiftUI
@@ -142,7 +142,7 @@ enum CameraPermissionState {
     case denied
 }
 
-@Observable
+@Perceptible
 @MainActor
 final class OnboardingController {
     let camera = CameraManager()
@@ -761,7 +761,7 @@ final class OnboardingController {
     // MARK: - Guided enrollment
 
     private func observeFrames() {
-        withObservationTracking {
+        withPerceptionTracking {
             _ = camera.currentFrame
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in

@@ -5,10 +5,11 @@
 
 import OSLog
 import SwiftUI
+import Perception
 
 struct GeneralSettingsPage: View {
-    @Bindable var coordinator: FaceUnlockCoordinator
-    @Bindable private var settings = GlanceSettings.shared
+    @Perception.Bindable var coordinator: FaceUnlockCoordinator
+    @Perception.Bindable private var settings = GlanceSettings.shared
 
     @State private var launchAtLoginEnabled = LaunchAtLogin.isEnabled
     @State private var launchAtLoginError: String?
@@ -30,96 +31,98 @@ struct GeneralSettingsPage: View {
     }
 
     var body: some View {
-        SettingsGroup {
-            SettingsRowContent(title: "Launch at login") {
-                GlanceToggle(isOn: Binding(
-                    get: { launchAtLoginEnabled },
-                    set: { newValue in
-                        launchAtLoginEnabled = newValue
-                        do {
-                            try LaunchAtLogin.setEnabled(newValue)
-                            launchAtLoginError = nil
-                        } catch {
-                            launchAtLoginEnabled = !newValue
-                            launchAtLoginError = error.localizedDescription
+        WithPerceptionTracking {
+            SettingsGroup {
+                SettingsRowContent(title: "Launch at login") {
+                    GlanceToggle(isOn: Binding(
+                        get: { launchAtLoginEnabled },
+                        set: { newValue in
+                            launchAtLoginEnabled = newValue
+                            do {
+                                try LaunchAtLogin.setEnabled(newValue)
+                                launchAtLoginError = nil
+                            } catch {
+                                launchAtLoginEnabled = !newValue
+                                launchAtLoginError = error.localizedDescription
+                            }
                         }
+                    ))
+                }
+                SettingsGroupDivider()
+                SettingsRowContent(title: "Enable Face Unlock") {
+                    GlanceToggle(isOn: $coordinator.isEnabled)
+                }
+                SettingsGroupDivider()
+                UnlockTriggerPicker(selection: $settings.unlockTriggers, isEnabled: coordinator.isEnabled)
+                SettingsGroupDivider()
+                displayPicker()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+                screens = NSScreen.screens
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                inputMonitoring = SpaceKeyMonitor.inputMonitoringAccess
+            }
+            .onChangeCompat(of: settings.unlockTriggers) { oldValue, newValue in
+                // Only prompt on the transition into selecting "On space".
+                SpaceKeyMonitor.log.info("unlockTriggers changed: old=\(String(describing: oldValue), privacy: .public) new=\(String(describing: newValue), privacy: .public) state=\(String(describing: inputMonitoring), privacy: .public)")
+                if newValue.contains(.onSpace), !oldValue.contains(.onSpace), inputMonitoring != .granted {
+                    SpaceKeyMonitor.requestInputMonitoringAccess()
+                    // tccd flips notDetermined -> denied just after the call
+                    // returns, so re-read on the next beat rather than inline.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        inputMonitoring = SpaceKeyMonitor.inputMonitoringAccess
                     }
-                ))
-            }
-            SettingsGroupDivider()
-            SettingsRowContent(title: "Enable Face Unlock") {
-                GlanceToggle(isOn: $coordinator.isEnabled)
-            }
-            SettingsGroupDivider()
-            UnlockTriggerPicker(selection: $settings.unlockTriggers, isEnabled: coordinator.isEnabled)
-            SettingsGroupDivider()
-            displayPicker()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
-            screens = NSScreen.screens
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            inputMonitoring = SpaceKeyMonitor.inputMonitoringAccess
-        }
-        .onChange(of: settings.unlockTriggers) { oldValue, newValue in
-            // Only prompt on the transition into selecting "On space".
-            SpaceKeyMonitor.log.info("unlockTriggers changed: old=\(String(describing: oldValue), privacy: .public) new=\(String(describing: newValue), privacy: .public) state=\(String(describing: inputMonitoring), privacy: .public)")
-            if newValue.contains(.onSpace), !oldValue.contains(.onSpace), inputMonitoring != .granted {
-                SpaceKeyMonitor.requestInputMonitoringAccess()
-                // tccd flips notDetermined -> denied just after the call
-                // returns, so re-read on the next beat rather than inline.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                    inputMonitoring = SpaceKeyMonitor.inputMonitoringAccess
                 }
             }
-        }
-        if let launchAtLoginError {
-            SettingsCaption(text: launchAtLoginError)
-        }
-        if hasInheritedXcodePermission {
-            SettingsCaption(text: "Running from Xcode — permission checks resolve against Xcode’s grants, not glance’s, so this reading is meaningless. Launch glance.app on its own to see the real state.")
-        } else if needsInputMonitoring {
-            inputMonitoringNotice()
-        }
+            if let launchAtLoginError {
+                SettingsCaption(text: launchAtLoginError)
+            }
+            if hasInheritedXcodePermission {
+                SettingsCaption(text: "Running from Xcode — permission checks resolve against Xcode’s grants, not glance’s, so this reading is meaningless. Launch glance.app on its own to see the real state.")
+            } else if needsInputMonitoring {
+                inputMonitoringNotice()
+            }
 
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsSectionTitle(text: "Behaviour")
-            SettingsGroup {
-                SettingsRowContent(title: "Retry on notch hover") {
-                    GlanceToggle(isOn: $settings.retryOnHover)
+            VStack(alignment: .leading, spacing: 8) {
+                SettingsSectionTitle(text: "Behaviour")
+                SettingsGroup {
+                    SettingsRowContent(title: "Retry on notch hover") {
+                        GlanceToggle(isOn: $settings.retryOnHover)
+                    }
+                    SettingsGroupDivider()
+                    SettingsRowContent(title: "Auto retry once after failure") {
+                        GlanceToggle(isOn: $settings.autoRetryOnce)
+                    }
+                    SettingsGroupDivider()
+                    SettingsRowContent(title: "Haptic feedback") {
+                        GlanceToggle(isOn: $settings.hapticFeedbackEnabled)
+                    }
+                    SettingsGroupDivider()
+                    SettingsSteppedSliderRowContent(
+                        title: "Face detection duration",
+                        valueLabel: "\(settings.faceDetectionSeconds)s",
+                        index: Binding(
+                            get: { Double(settings.faceDetectionSeconds - GlanceSettings.faceDetectionRange.lowerBound) },
+                            set: { settings.faceDetectionSeconds = GlanceSettings.faceDetectionRange.lowerBound + Int($0.rounded()) }
+                        ),
+                        stopCount: GlanceSettings.faceDetectionRange.count
+                    )
                 }
-                SettingsGroupDivider()
-                SettingsRowContent(title: "Auto retry once after failure") {
-                    GlanceToggle(isOn: $settings.autoRetryOnce)
-                }
-                SettingsGroupDivider()
-                SettingsRowContent(title: "Haptic feedback") {
-                    GlanceToggle(isOn: $settings.hapticFeedbackEnabled)
-                }
-                SettingsGroupDivider()
-                SettingsSteppedSliderRowContent(
-                    title: "Face detection duration",
-                    valueLabel: "\(settings.faceDetectionSeconds)s",
-                    index: Binding(
-                        get: { Double(settings.faceDetectionSeconds - GlanceSettings.faceDetectionRange.lowerBound) },
-                        set: { settings.faceDetectionSeconds = GlanceSettings.faceDetectionRange.lowerBound + Int($0.rounded()) }
-                    ),
-                    stopCount: GlanceSettings.faceDetectionRange.count
-                )
             }
-        }
 
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsSectionTitle(text: "Animation")
-            SettingsGroup {
-                SettingsRowContent(title: "Show animation") {
-                    GlanceToggle(isOn: $settings.showUnlockAnimation)
+            VStack(alignment: .leading, spacing: 8) {
+                SettingsSectionTitle(text: "Animation")
+                SettingsGroup {
+                    SettingsRowContent(title: "Show animation") {
+                        GlanceToggle(isOn: $settings.showUnlockAnimation)
+                    }
+                    SettingsGroupDivider()
+                    UnlockAnimationPicker(
+                        selection: $settings.unlockAnimationStyle,
+                        isEnabled: settings.showUnlockAnimation
+                    )
                 }
-                SettingsGroupDivider()
-                UnlockAnimationPicker(
-                    selection: $settings.unlockAnimationStyle,
-                    isEnabled: settings.showUnlockAnimation
-                )
             }
         }
     }

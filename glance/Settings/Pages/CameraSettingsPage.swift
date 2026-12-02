@@ -4,11 +4,12 @@
 //
 
 import SwiftUI
+import Perception
 
 struct CameraSettingsPage: View {
-    @Bindable var pocController: POCController
+    @Perception.Bindable var pocController: POCController
     @State private var devices: [CameraDevice] = CameraDeviceCatalog.availableDevices()
-    @Bindable private var settings = GlanceSettings.shared
+    @Perception.Bindable private var settings = GlanceSettings.shared
     @State private var previewCamera = CameraManager()
     @State private var isPreviewShown = false
 
@@ -18,35 +19,37 @@ struct CameraSettingsPage: View {
     private var isSessionUnlocked: Bool { pocController.isSessionUnlocked }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            lockedState
-                .opacity(isSessionUnlocked ? 0 : 1)
-                .allowsHitTesting(!isSessionUnlocked)
-                .accessibilityHidden(isSessionUnlocked)
+        WithPerceptionTracking {
+            ZStack(alignment: .top) {
+                lockedState
+                    .opacity(isSessionUnlocked ? 0 : 1)
+                    .allowsHitTesting(!isSessionUnlocked)
+                    .accessibilityHidden(isSessionUnlocked)
 
-            unlockedState
-                .opacity(isSessionUnlocked ? 1 : 0)
-                .allowsHitTesting(isSessionUnlocked)
-                .accessibilityHidden(!isSessionUnlocked)
-        }
-        .animation(SettingsMetrics.stateTransitionAnimation, value: isSessionUnlocked)
-        // Gated on isSessionUnlocked so the header's refresh icon doesn't
-        // show while this page is displaying the locked prompt.
-        .preference(
-            key: HeaderTrailingActionKey.self,
-            value: isSessionUnlocked ? HeaderAction(perform: refreshDevices) : nil
-        )
-        .onAppear { pocController.refreshCredentialStatus() }
-        .onChange(of: isSessionUnlocked) { _, unlocked in
-            guard !unlocked else { return }
-            hidePreview()
-        }
-        .onDisappear { hidePreview() }
-        // Password/name/enrollment flows run in the notch, outside this
-        // window, so nothing else prompts a re-check once one closes.
-        .onChange(of: NotchOverlayController.shared.phase) { _, newPhase in
-            guard newPhase == .closed else { return }
-            pocController.refreshCredentialStatus()
+                unlockedState
+                    .opacity(isSessionUnlocked ? 1 : 0)
+                    .allowsHitTesting(isSessionUnlocked)
+                    .accessibilityHidden(!isSessionUnlocked)
+            }
+            .animation(SettingsMetrics.stateTransitionAnimation, value: isSessionUnlocked)
+            // Gated on isSessionUnlocked so the header's refresh icon doesn't
+            // show while this page is displaying the locked prompt.
+            .preference(
+                key: HeaderTrailingActionKey.self,
+                value: isSessionUnlocked ? HeaderAction(perform: refreshDevices) : nil
+            )
+            .onAppear { pocController.refreshCredentialStatus() }
+            .onChangeCompat(of: isSessionUnlocked) { _, unlocked in
+                guard !unlocked else { return }
+                hidePreview()
+            }
+            .onDisappear { hidePreview() }
+            // Password/name/enrollment flows run in the notch, outside this
+            // window, so nothing else prompts a re-check once one closes.
+            .onChangeCompat(of: NotchOverlayController.shared.phase) { _, newPhase in
+                guard newPhase == .closed else { return }
+                pocController.refreshCredentialStatus()
+            }
         }
     }
 
@@ -89,9 +92,9 @@ struct CameraSettingsPage: View {
                 SettingsCaption(text: error)
             }
         }
-        .onChange(of: settings.defaultCameraID) { restartPreview() }
-        .onChange(of: settings.builtInDisplayCameraID) { restartPreview() }
-        .onChange(of: settings.externalDisplayCameraID) { restartPreview() }
+        .onChangeCompat(of: settings.defaultCameraID) { restartPreview() }
+        .onChangeCompat(of: settings.builtInDisplayCameraID) { restartPreview() }
+        .onChangeCompat(of: settings.externalDisplayCameraID) { restartPreview() }
     }
 
     /// Live feed, or a placeholder until "Show preview" is tapped — opening

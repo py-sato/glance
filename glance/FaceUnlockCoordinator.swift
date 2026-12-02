@@ -9,9 +9,9 @@
 
 import Foundation
 import CoreGraphics
-import Observation
+import Perception
 
-@Observable
+@Perceptible
 @MainActor
 final class FaceUnlockCoordinator {
     private let pocController: POCController
@@ -72,7 +72,7 @@ final class FaceUnlockCoordinator {
 
     /// Re-subscribes on every change — `withObservationTracking` only fires once per registration.
     private func observeLockAndWakeEvents() {
-        withObservationTracking {
+        withPerceptionTracking {
             _ = lockMonitor.isScreenLocked
             _ = lockMonitor.wakeEventCount
             _ = lockMonitor.isSleeping

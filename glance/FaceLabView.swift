@@ -8,65 +8,68 @@
 //
 
 import SwiftUI
+import Perception
 import Charts
 
 struct FaceLabView: View {
     /// Injected from AppEnvironment so Recognition settings reads calibration data from this same instance.
-    @Bindable var controller: FaceLabController
+    @Perception.Bindable var controller: FaceLabController
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Face Lab — On-Device Face Recognition (Debug)")
-                        .font(.headline)
-                    Spacer()
-                    Button("Preview ✓") {
-                        NotchOverlayController.shared.present()
-                        Task {
-                            try? await Task.sleep(for: .seconds(1.5))
-                            NotchOverlayController.shared.finish(success: true)
+        WithPerceptionTracking {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text("Face Lab — On-Device Face Recognition (Debug)")
+                            .font(.headline)
+                        Spacer()
+                        Button("Preview ✓") {
+                            NotchOverlayController.shared.present()
+                            Task {
+                                try? await Task.sleep(for: .seconds(1.5))
+                                NotchOverlayController.shared.finish(success: true)
+                            }
                         }
-                    }
-                    Button("Preview ✗") {
-                        NotchOverlayController.shared.present(onRetry: {
+                        Button("Preview ✗") {
+                            NotchOverlayController.shared.present(onRetry: {
+                                Task {
+                                    try? await Task.sleep(for: .seconds(1.5))
+                                    NotchOverlayController.shared.finish(success: false)
+                                }
+                            })
                             Task {
                                 try? await Task.sleep(for: .seconds(1.5))
                                 NotchOverlayController.shared.finish(success: false)
                             }
-                        })
-                        Task {
-                            try? await Task.sleep(for: .seconds(1.5))
-                            NotchOverlayController.shared.finish(success: false)
                         }
+                        Button("Start Onboarding") {
+                            controller.startFullOnboarding()
+                        }
+                        .disabled(enrollmentFlowIsRunning)
                     }
-                    Button("Start Onboarding") {
-                        controller.startFullOnboarding()
-                    }
-                    .disabled(enrollmentFlowIsRunning)
-                }
 
-                modelStatusSection
-                sessionLockSection
-                previewSection
-                detectionSection
-                livenessSection
-                enrollSection
-                identitiesSection
-                recognizeSection
-                calibrationSection
-                logSection
+                    modelStatusSection
+                    sessionLockSection
+                    previewSection
+                    detectionSection
+                    livenessSection
+                    enrollSection
+                    identitiesSection
+                    recognizeSection
+                    calibrationSection
+                    logSection
+                }
+                .padding(20)
             }
-            .padding(20)
-        }
-        .onDisappear {
-            controller.stop()
-        }
-        // Guided enrollment runs in the notch, outside this view hierarchy, so nothing else prompts a re-read once
-        // it closes. Same trick YourFaceSettingsPage uses.
-        .onChange(of: NotchOverlayController.shared.phase) { _, newPhase in
-            guard newPhase == .closed else { return }
-            controller.store.reloadIfUnlocked()
+            .onDisappear {
+                controller.stop()
+            }
+            // Guided enrollment runs in the notch, outside this view hierarchy, so nothing else prompts a re-read once
+            // it closes. Same trick YourFaceSettingsPage uses.
+            .onChangeCompat(of: NotchOverlayController.shared.phase) { _, newPhase in
+                guard newPhase == .closed else { return }
+                controller.store.reloadIfUnlocked()
+            }
         }
     }
 
@@ -631,51 +634,53 @@ private struct IdentityRow: View {
     }
 
     var body: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(identity.samples.enumerated()), id: \.offset) { index, sample in
-                    HStack(spacing: 8) {
-                        Text(String(format: "%2d", index + 1))
-                            .foregroundStyle(.tertiary)
-                        Text(sample.pose ?? "untagged")
-                            .frame(width: 90, alignment: .leading)
-                        Text(FaceLabController.qualityLabel(sample.quality))
-                            .frame(width: 44, alignment: .trailing)
-                            .foregroundStyle(isLow(sample) ? .orange : .primary)
-                        Text(sample.capturedAt.formatted(date: .omitted, time: .standard))
-                            .foregroundStyle(.secondary)
-                        Spacer()
+        WithPerceptionTracking {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(identity.samples.enumerated()), id: \.offset) { index, sample in
+                        HStack(spacing: 8) {
+                            Text(String(format: "%2d", index + 1))
+                                .foregroundStyle(.tertiary)
+                            Text(sample.pose ?? "untagged")
+                                .frame(width: 90, alignment: .leading)
+                            Text(FaceLabController.qualityLabel(sample.quality))
+                                .frame(width: 44, alignment: .trailing)
+                                .foregroundStyle(isLow(sample) ? .orange : .primary)
+                            Text(sample.capturedAt.formatted(date: .omitted, time: .standard))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .font(.caption.monospaced())
                     }
-                    .font(.caption.monospaced())
                 }
-            }
-            .padding(.top, 4)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(identity.name).bold()
-                    if isStale {
-                        Text("stale")
-                            .font(.caption2.bold())
+                .padding(.top, 4)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(identity.name).bold()
+                        if isStale {
+                            Text("stale")
+                                .font(.caption2.bold())
+                                .foregroundStyle(.orange)
+                        }
+                        Spacer()
+                        Button("Recapture", action: recapture)
+                            .disabled(!canStartFlow)
+                        Button(role: .destructive, action: delete) {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text("\(posesCaptured)/9 poses · \(identity.samples.count) samples · enrolled \(identity.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if lowQualityCount > 0 {
+                        Text("\(lowQualityCount) of \(identity.samples.count) samples are low quality")
+                            .font(.caption)
                             .foregroundStyle(.orange)
                     }
-                    Spacer()
-                    Button("Recapture", action: recapture)
-                        .disabled(!canStartFlow)
-                    Button(role: .destructive, action: delete) {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Text("\(posesCaptured)/9 poses · \(identity.samples.count) samples · enrolled \(identity.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                if lowQualityCount > 0 {
-                    Text("\(lowQualityCount) of \(identity.samples.count) samples are low quality")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
                 }
             }
         }

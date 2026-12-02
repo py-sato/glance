@@ -7,9 +7,9 @@
 //
 
 import Foundation
-import Observation
+import Perception
 
-@Observable
+@Perceptible
 @MainActor
 final class POCController {
     var accessibilityGranted: Bool = KeystrokeInjector.isAccessibilityTrusted()

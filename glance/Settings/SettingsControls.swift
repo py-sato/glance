@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import Perception
 import AppKit
 import CoreImage
 
@@ -27,22 +28,24 @@ struct SettingsInfoButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        Button {
-            isPresented.toggle()
-        } label: {
-            Image(systemName: "info.circle.fill")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(SettingsMetrics.textTertiary)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("More information")
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            Text(text)
-                .font(.system(size: 12))
-                .foregroundStyle(SettingsMetrics.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: 220, alignment: .leading)
-                .padding(12)
+        WithPerceptionTracking {
+            Button {
+                isPresented.toggle()
+            } label: {
+                Image(systemName: "info.circle.fill")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(SettingsMetrics.textTertiary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("More information")
+            .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                Text(text)
+                    .font(.system(size: 12))
+                    .foregroundStyle(SettingsMetrics.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 220, alignment: .leading)
+                    .padding(12)
+            }
         }
     }
 }
@@ -58,13 +61,15 @@ struct SettingsRow<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        SettingsRowContent(title: title, subtitle: subtitle, info: info, trailing: trailing)
-            .background(SettingsMetrics.rowColor)
-            .overlay(
-                RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
-                    .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
+        WithPerceptionTracking {
+            SettingsRowContent(title: title, subtitle: subtitle, info: info, trailing: trailing)
+                .background(SettingsMetrics.rowColor)
+                .overlay(
+                    RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
+                        .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
+        }
     }
 }
 
@@ -80,33 +85,35 @@ struct SettingsRowContent<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(title)
-                        .font(SettingsMetrics.rowFont)
-                        .foregroundStyle(SettingsMetrics.textPrimary)
-                    if let info {
-                        SettingsInfoButton(text: info)
+        WithPerceptionTracking {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(title)
+                            .font(SettingsMetrics.rowFont)
+                            .foregroundStyle(SettingsMetrics.textPrimary)
+                        if let info {
+                            SettingsInfoButton(text: info)
+                        }
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsMetrics.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: subtitleMaxWidth, alignment: .leading)
                     }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(SettingsMetrics.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: subtitleMaxWidth, alignment: .leading)
-                }
+                Spacer(minLength: 8)
+                trailing()
             }
-            Spacer(minLength: 8)
-            trailing()
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            // `minHeight`, not a fixed `height` — every existing (subtitle-less)
+            // row still sizes to exactly `rowHeight`, but a wrapped subtitle can
+            // grow the row taller instead of getting clipped.
+            .frame(minHeight: SettingsMetrics.rowHeight)
+            .padding(.vertical, subtitle == nil ? 0 : 10)
         }
-        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-        // `minHeight`, not a fixed `height` — every existing (subtitle-less)
-        // row still sizes to exactly `rowHeight`, but a wrapped subtitle can
-        // grow the row taller instead of getting clipped.
-        .frame(minHeight: SettingsMetrics.rowHeight)
-        .padding(.vertical, subtitle == nil ? 0 : 10)
     }
 }
 
@@ -119,36 +126,38 @@ struct SettingsMenuPickerPill<MenuContent: View>: View {
     @ViewBuilder var menuContent: () -> MenuContent
 
     var body: some View {
-        Menu {
-            menuContent()
-        } label: {
-            HStack(spacing: 6) {
-                Text(label)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(SettingsMetrics.textPrimary)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(SettingsMetrics.textSecondary)
+        WithPerceptionTracking {
+            Menu {
+                menuContent()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(label)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(SettingsMetrics.textPrimary)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(SettingsMetrics.textSecondary)
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 12)
+                .frame(height: 28)
+                .background(Capsule().fill(SettingsMetrics.pickerPillFill))
+                .overlay {
+                    Capsule()
+                        .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+                }
+                .contentShape(Capsule())
             }
-            .font(.system(size: 13))
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .background(Capsule().fill(SettingsMetrics.pickerPillFill))
-            .overlay {
-                Capsule()
-                    .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-            }
-            .contentShape(Capsule())
+            // `.button` + `.plain` renders the label as ordinary SwiftUI
+            // content, so the capsule chrome and padding above are honored.
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            // Window-level accent tint otherwise paints the menu label blue.
+            .tint(SettingsMetrics.textPrimary)
         }
-        // `.button` + `.plain` renders the label as ordinary SwiftUI
-        // content, so the capsule chrome and padding above are honored.
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        // Window-level accent tint otherwise paints the menu label blue.
-        .tint(SettingsMetrics.textPrimary)
     }
 }
 
@@ -158,15 +167,17 @@ struct SettingsGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(spacing: 0) {
-            content()
+        WithPerceptionTracking {
+            VStack(spacing: 0) {
+                content()
+            }
+            .background(SettingsMetrics.rowColor)
+            .overlay(
+                RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
+                    .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
         }
-        .background(SettingsMetrics.rowColor)
-        .overlay(
-            RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
-                .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
     }
 }
 
@@ -174,10 +185,12 @@ struct SettingsGroup<Content: View>: View {
 /// the rows' own text and trailing controls rather than the card's edges.
 struct SettingsGroupDivider: View {
     var body: some View {
-        Rectangle()
-            .fill(SettingsMetrics.rowBorder)
-            .frame(height: SettingsMetrics.rowBorderWidth)
-            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+        WithPerceptionTracking {
+            Rectangle()
+                .fill(SettingsMetrics.rowBorder)
+                .frame(height: SettingsMetrics.rowBorderWidth)
+                .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+        }
     }
 }
 
@@ -189,11 +202,13 @@ struct GlanceToggle: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle("", isOn: $isOn)
-            .toggleStyle(.switch)
-            .labelsHidden()
-            .controlSize(.small)
-            .tint(GlanceTheme.accent)
+        WithPerceptionTracking {
+            Toggle("", isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .controlSize(.small)
+                .tint(GlanceTheme.accent)
+        }
     }
 }
 
@@ -207,40 +222,42 @@ struct SettingsSlider: View {
     var format: (Float) -> String = { String(format: "%.2f", $0) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(SettingsMetrics.rowFont)
-                        .foregroundStyle(SettingsMetrics.textPrimary)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.system(size: 11))
-                            .foregroundStyle(SettingsMetrics.textSecondary)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(SettingsMetrics.rowFont)
+                            .foregroundStyle(SettingsMetrics.textPrimary)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.system(size: 11))
+                                .foregroundStyle(SettingsMetrics.textSecondary)
+                        }
                     }
+                    Spacer()
+                    Text(format(value.wrappedValue))
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(SettingsMetrics.textSecondary)
                 }
-                Spacer()
-                Text(format(value.wrappedValue))
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(SettingsMetrics.textSecondary)
+                Slider(
+                    value: Binding(
+                        get: { Double(value.wrappedValue) },
+                        set: { value.wrappedValue = Float($0) }
+                    ),
+                    in: Double(range.lowerBound)...Double(range.upperBound)
+                )
+                .tint(GlanceTheme.accent)
             }
-            Slider(
-                value: Binding(
-                    get: { Double(value.wrappedValue) },
-                    set: { value.wrappedValue = Float($0) }
-                ),
-                in: Double(range.lowerBound)...Double(range.upperBound)
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            .padding(.vertical, 10)
+            .background(SettingsMetrics.rowColor)
+            .overlay(
+                RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
+                    .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
             )
-            .tint(GlanceTheme.accent)
+            .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
         }
-        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-        .padding(.vertical, 10)
-        .background(SettingsMetrics.rowColor)
-        .overlay(
-            RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
-                .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
     }
 }
 
@@ -255,8 +272,10 @@ struct SettingsActionRow: View {
     let action: () -> Void
 
     var body: some View {
-        SettingsRow(title: title, subtitle: subtitle) {
-            SettingsActionButton(title: buttonTitle, isDestructive: isDestructive, isEnabled: isEnabled, action: action)
+        WithPerceptionTracking {
+            SettingsRow(title: title, subtitle: subtitle) {
+                SettingsActionButton(title: buttonTitle, isDestructive: isDestructive, isEnabled: isEnabled, action: action)
+            }
         }
     }
 }
@@ -272,8 +291,10 @@ struct SettingsActionRowContent: View {
     let action: () -> Void
 
     var body: some View {
-        SettingsRowContent(title: title, subtitle: subtitle) {
-            SettingsActionButton(title: buttonTitle, isDestructive: isDestructive, isEnabled: isEnabled, action: action)
+        WithPerceptionTracking {
+            SettingsRowContent(title: title, subtitle: subtitle) {
+                SettingsActionButton(title: buttonTitle, isDestructive: isDestructive, isEnabled: isEnabled, action: action)
+            }
         }
     }
 }
@@ -286,18 +307,20 @@ private struct SettingsActionButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(isDestructive ? Color.red.opacity(0.85) : GlanceTheme.accent)
-                .clipShape(Capsule())
+        WithPerceptionTracking {
+            Button(action: action) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(isDestructive ? Color.red.opacity(0.85) : GlanceTheme.accent)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
     }
 }
 
@@ -313,23 +336,25 @@ struct SettingsSteppedSliderRowContent: View {
     let stopCount: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(title)
-                    .font(SettingsMetrics.rowFont)
-                    .foregroundStyle(SettingsMetrics.textPrimary)
-                Spacer(minLength: 8)
-                Text(valueLabel)
-                    .font(SettingsMetrics.rowFont)
-                    .foregroundStyle(SettingsMetrics.textSecondary)
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(title)
+                        .font(SettingsMetrics.rowFont)
+                        .foregroundStyle(SettingsMetrics.textPrimary)
+                    Spacer(minLength: 8)
+                    Text(valueLabel)
+                        .font(SettingsMetrics.rowFont)
+                        .foregroundStyle(SettingsMetrics.textSecondary)
+                }
+                Slider(value: $index, in: 0...Double(max(stopCount - 1, 1)), step: 1)
+                    .controlSize(.regular)
+                    .tint(GlanceTheme.accent)
+                    .padding(.top, 8)
             }
-            Slider(value: $index, in: 0...Double(max(stopCount - 1, 1)), step: 1)
-                .controlSize(.regular)
-                .tint(GlanceTheme.accent)
-                .padding(.top, 8)
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            .padding(.vertical, SettingsMetrics.sliderRowVerticalPadding)
         }
-        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-        .padding(.vertical, SettingsMetrics.sliderRowVerticalPadding)
     }
 }
 
@@ -348,29 +373,31 @@ struct SettingsOptionSliderRowContent: View {
     let stopCount: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(SettingsMetrics.rowFont)
-                .foregroundStyle(SettingsMetrics.textPrimary)
-            // Tighter than the title-to-slider gap above, so the labels
-            // read as annotating the slider's stops rather than floating a
-            // full row's worth of space below it.
-            VStack(alignment: .leading, spacing: 2) {
-                Slider(value: $index, in: 0...Double(max(stopCount - 1, 1)), step: 1)
-                    .controlSize(.regular)
-                    .tint(GlanceTheme.accent)
-                HStack {
-                    ForEach(Array(stepLabels.enumerated()), id: \.offset) { position, label in
-                        Text(label)
-                            .font(.system(size: 13))
-                            .foregroundStyle(SettingsMetrics.textTertiary)
-                            .frame(maxWidth: .infinity, alignment: alignment(at: position))
+        WithPerceptionTracking {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(SettingsMetrics.rowFont)
+                    .foregroundStyle(SettingsMetrics.textPrimary)
+                // Tighter than the title-to-slider gap above, so the labels
+                // read as annotating the slider's stops rather than floating a
+                // full row's worth of space below it.
+                VStack(alignment: .leading, spacing: 2) {
+                    Slider(value: $index, in: 0...Double(max(stopCount - 1, 1)), step: 1)
+                        .controlSize(.regular)
+                        .tint(GlanceTheme.accent)
+                    HStack {
+                        ForEach(Array(stepLabels.enumerated()), id: \.offset) { position, label in
+                            Text(label)
+                                .font(.system(size: 13))
+                                .foregroundStyle(SettingsMetrics.textTertiary)
+                                .frame(maxWidth: .infinity, alignment: alignment(at: position))
+                        }
                     }
                 }
             }
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            .padding(.vertical, SettingsMetrics.sliderRowVerticalPadding)
         }
-        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-        .padding(.vertical, SettingsMetrics.sliderRowVerticalPadding)
     }
 
     private func alignment(at position: Int) -> Alignment {
@@ -392,35 +419,37 @@ struct HoldToConfirmButton: View {
     @State private var fillProgress: CGFloat = 0
 
     var body: some View {
-        Text(title)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(SettingsMetrics.textPrimary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .background {
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        SettingsMetrics.neutralButtonFill
-                        // Plain rectangle, not a capsule — a capsule scaled
-                        // down renders as a shrunken pill, not a growing edge.
-                        Rectangle()
-                            .fill(SettingsMetrics.destructiveFill)
-                            .frame(width: proxy.size.width * fillProgress)
+        WithPerceptionTracking {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(SettingsMetrics.textPrimary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            SettingsMetrics.neutralButtonFill
+                            // Plain rectangle, not a capsule — a capsule scaled
+                            // down renders as a shrunken pill, not a growing edge.
+                            Rectangle()
+                                .fill(SettingsMetrics.destructiveFill)
+                                .frame(width: proxy.size.width * fillProgress)
+                        }
                     }
                 }
-            }
-            .clipShape(Capsule())
-            .contentShape(Capsule())
-            .onLongPressGesture(minimumDuration: holdDuration) {
-                action()
-            } onPressingChanged: { isPressing in
-                // The animation itself is the progress indicator, driven
-                // purely off press state — no separate timer to drift out
-                // of step with the gesture's `minimumDuration`.
-                withAnimation(.linear(duration: isPressing ? holdDuration : 0.18)) {
-                    fillProgress = isPressing ? 1 : 0
+                .clipShape(Capsule())
+                .contentShape(Capsule())
+                .onLongPressGesture(minimumDuration: holdDuration) {
+                    action()
+                } onPressingChanged: { isPressing in
+                    // The animation itself is the progress indicator, driven
+                    // purely off press state — no separate timer to drift out
+                    // of step with the gesture's `minimumDuration`.
+                    withAnimation(.linear(duration: isPressing ? holdDuration : 0.18)) {
+                        fillProgress = isPressing ? 1 : 0
+                    }
                 }
-            }
+        }
     }
 }
 
@@ -435,18 +464,20 @@ struct SettingsPrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, compact ? 14 : 16)
-                .padding(.vertical, compact ? 6 : 7)
-                .background(GlanceTheme.accent)
-                .clipShape(Capsule())
+        WithPerceptionTracking {
+            Button(action: action) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, compact ? 14 : 16)
+                    .padding(.vertical, compact ? 6 : 7)
+                    .background(GlanceTheme.accent)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
     }
 }
 
@@ -462,23 +493,25 @@ struct SettingsEmptyStateView: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: SettingsMetrics.emptyStateSpacing) {
-            Image(systemName: icon)
-                .font(.system(size: SettingsMetrics.emptyStateIconSize, weight: .regular))
-                .foregroundStyle(SettingsMetrics.textTertiary)
+        WithPerceptionTracking {
+            VStack(spacing: SettingsMetrics.emptyStateSpacing) {
+                Image(systemName: icon)
+                    .font(.system(size: SettingsMetrics.emptyStateIconSize, weight: .regular))
+                    .foregroundStyle(SettingsMetrics.textTertiary)
 
-            Text(message)
-                .font(SettingsMetrics.rowFont)
-                .foregroundStyle(SettingsMetrics.textSecondary)
+                Text(message)
+                    .font(SettingsMetrics.rowFont)
+                    .foregroundStyle(SettingsMetrics.textSecondary)
 
-            SettingsPrimaryButton(title: buttonTitle, isEnabled: isButtonEnabled, action: action)
+                SettingsPrimaryButton(title: buttonTitle, isEnabled: isButtonEnabled, action: action)
 
-            if let caption {
-                SettingsCaption(text: caption)
-                    .multilineTextAlignment(.center)
+                if let caption {
+                    SettingsCaption(text: caption)
+                        .multilineTextAlignment(.center)
+                }
             }
+            .frame(maxWidth: .infinity, minHeight: SettingsMetrics.emptyStateMinHeight)
         }
-        .frame(maxWidth: .infinity, minHeight: SettingsMetrics.emptyStateMinHeight)
     }
 }
 
@@ -488,10 +521,12 @@ struct SettingsCaption: View {
     let text: String
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 12))
-            .foregroundStyle(SettingsMetrics.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+        WithPerceptionTracking {
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(SettingsMetrics.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -500,12 +535,14 @@ struct SettingsSectionTitle: View {
     let text: String
 
     var body: some View {
-        Text(text)
-            .font(SettingsMetrics.sectionTitleFont)
-            .foregroundStyle(SettingsMetrics.textTertiary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, SettingsMetrics.sectionTitleHorizontalInset)
-            .padding(.top, SettingsMetrics.sectionTitleVerticalPadding)
+        WithPerceptionTracking {
+            Text(text)
+                .font(SettingsMetrics.sectionTitleFont)
+                .foregroundStyle(SettingsMetrics.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, SettingsMetrics.sectionTitleHorizontalInset)
+                .padding(.top, SettingsMetrics.sectionTitleVerticalPadding)
+        }
     }
 }
 
@@ -516,11 +553,13 @@ struct SettingsOptionRow<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        HStack(spacing: SettingsMetrics.optionItemSpacing) {
-            content()
+        WithPerceptionTracking {
+            HStack(spacing: SettingsMetrics.optionItemSpacing) {
+                content()
+            }
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            .padding(.vertical, SettingsMetrics.optionCardVerticalPadding)
         }
-        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-        .padding(.vertical, SettingsMetrics.optionCardVerticalPadding)
     }
 }
 
@@ -530,15 +569,17 @@ struct SettingsOptionCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        SettingsOptionRow(content: content)
-            .background(
-                RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
-                    .fill(SettingsMetrics.rowColor)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
-                    .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-            )
+        WithPerceptionTracking {
+            SettingsOptionRow(content: content)
+                .background(
+                    RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
+                        .fill(SettingsMetrics.rowColor)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
+                        .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+                )
+        }
     }
 }
 
@@ -551,36 +592,38 @@ struct SettingsLabeledOptionRow<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        // Top-aligned, and the vertical padding puts the title's first line
-        // where a single-line `SettingsRowContent`'s title sits.
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(SettingsMetrics.rowFont)
-                    .foregroundStyle(SettingsMetrics.textPrimary)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(SettingsMetrics.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        // Same cap as `SettingsRowContent`'s Liveness
-                        // detection subtitle, so both wrap at the same
-                        // width instead of one stretching further than the
-                        // other depending on how many tiles sit beside it.
-                        .frame(maxWidth: SettingsMetrics.rowSubtitleMaxWidth, alignment: .leading)
+        WithPerceptionTracking {
+            // Top-aligned, and the vertical padding puts the title's first line
+            // where a single-line `SettingsRowContent`'s title sits.
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(SettingsMetrics.rowFont)
+                        .foregroundStyle(SettingsMetrics.textPrimary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsMetrics.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            // Same cap as `SettingsRowContent`'s Liveness
+                            // detection subtitle, so both wrap at the same
+                            // width instead of one stretching further than the
+                            // other depending on how many tiles sit beside it.
+                            .frame(maxWidth: SettingsMetrics.rowSubtitleMaxWidth, alignment: .leading)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 12)
 
-            HStack(alignment: .top, spacing: SettingsMetrics.optionItemSpacing) {
-                content()
+                HStack(alignment: .top, spacing: SettingsMetrics.optionItemSpacing) {
+                    content()
+                }
+                // Tiles keep their size; a long subtitle wraps instead.
+                .layoutPriority(1)
             }
-            // Tiles keep their size; a long subtitle wraps instead.
-            .layoutPriority(1)
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            .padding(.vertical, SettingsMetrics.optionCardVerticalPadding)
         }
-        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
-        .padding(.vertical, SettingsMetrics.optionCardVerticalPadding)
     }
 }
 
@@ -609,75 +652,77 @@ struct SettingsOptionTile<Preview: View>: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                preview()
-                    .frame(width: previewWidth)
-                    .frame(maxWidth: previewWidth == nil ? .infinity : nil)
-                    .frame(height: previewHeight)
-                    .background {
-                        SettingsMetrics.optionPreviewFill
-                        if isSelected {
-                            GlanceTheme.accent.opacity(SettingsMetrics.optionPreviewSelectedTintOpacity)
+        WithPerceptionTracking {
+            Button(action: action) {
+                VStack(spacing: 8) {
+                    preview()
+                        .frame(width: previewWidth)
+                        .frame(maxWidth: previewWidth == nil ? .infinity : nil)
+                        .frame(height: previewHeight)
+                        .background {
+                            SettingsMetrics.optionPreviewFill
+                            if isSelected {
+                                GlanceTheme.accent.opacity(SettingsMetrics.optionPreviewSelectedTintOpacity)
+                            }
                         }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.optionPreviewCornerRadius, style: .continuous))
-                    // Shadow the filled tile alone — selection stroke is overlaid
-                    // after so it never changes shadow weight across options.
-                    .compositingGroup()
-                    .shadow(
-                        color: SettingsMetrics.optionPreviewShadowColor,
-                        radius: SettingsMetrics.optionPreviewShadowRadius,
-                        x: 0,
-                        y: 0
-                    )
-                    .overlay(
-                        // Outer black ring (dark mode only) — sits just outside
-                        // the rowBorder stroke.
-                        RoundedRectangle(
-                            cornerRadius: SettingsMetrics.optionPreviewCornerRadius
-                                + SettingsMetrics.optionPreviewOuterStrokeWidth,
-                            style: .continuous
+                        .clipShape(RoundedRectangle(cornerRadius: SettingsMetrics.optionPreviewCornerRadius, style: .continuous))
+                        // Shadow the filled tile alone — selection stroke is overlaid
+                        // after so it never changes shadow weight across options.
+                        .compositingGroup()
+                        .shadow(
+                            color: SettingsMetrics.optionPreviewShadowColor,
+                            radius: SettingsMetrics.optionPreviewShadowRadius,
+                            x: 0,
+                            y: 0
                         )
-                        .strokeBorder(
-                            SettingsMetrics.optionPreviewOuterStroke,
-                            lineWidth: SettingsMetrics.optionPreviewOuterStrokeWidth
-                        )
-                        .padding(-SettingsMetrics.optionPreviewOuterStrokeWidth)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: SettingsMetrics.optionPreviewCornerRadius, style: .continuous)
-                            .strokeBorder(
-                                SettingsMetrics.rowBorder,
-                                lineWidth: SettingsMetrics.optionPreviewBorderWidth
-                            )
-                    )
-                    .overlay {
-                        if isSelected {
-                            // Accent ring ~4pt outside the tile, in addition to
-                            // the always-on rowBorder above.
-                            let expansion = SettingsMetrics.optionSelectionOutset
-                                + SettingsMetrics.optionSelectionStrokeWidth
+                        .overlay(
+                            // Outer black ring (dark mode only) — sits just outside
+                            // the rowBorder stroke.
                             RoundedRectangle(
-                                cornerRadius: SettingsMetrics.optionPreviewCornerRadius + expansion,
+                                cornerRadius: SettingsMetrics.optionPreviewCornerRadius
+                                    + SettingsMetrics.optionPreviewOuterStrokeWidth,
                                 style: .continuous
                             )
                             .strokeBorder(
-                                GlanceTheme.accent,
-                                lineWidth: SettingsMetrics.optionSelectionStrokeWidth
+                                SettingsMetrics.optionPreviewOuterStroke,
+                                lineWidth: SettingsMetrics.optionPreviewOuterStrokeWidth
                             )
-                            .padding(-expansion)
+                            .padding(-SettingsMetrics.optionPreviewOuterStrokeWidth)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SettingsMetrics.optionPreviewCornerRadius, style: .continuous)
+                                .strokeBorder(
+                                    SettingsMetrics.rowBorder,
+                                    lineWidth: SettingsMetrics.optionPreviewBorderWidth
+                                )
+                        )
+                        .overlay {
+                            if isSelected {
+                                // Accent ring ~4pt outside the tile, in addition to
+                                // the always-on rowBorder above.
+                                let expansion = SettingsMetrics.optionSelectionOutset
+                                    + SettingsMetrics.optionSelectionStrokeWidth
+                                RoundedRectangle(
+                                    cornerRadius: SettingsMetrics.optionPreviewCornerRadius + expansion,
+                                    style: .continuous
+                                )
+                                .strokeBorder(
+                                    GlanceTheme.accent,
+                                    lineWidth: SettingsMetrics.optionSelectionStrokeWidth
+                                )
+                                .padding(-expansion)
+                            }
                         }
-                    }
 
-                Text(title)
-                    .font(SettingsMetrics.optionLabelFont)
-                    .foregroundStyle(isSelected ? SettingsMetrics.textPrimary : SettingsMetrics.textSecondary)
+                    Text(title)
+                        .font(SettingsMetrics.optionLabelFont)
+                        .foregroundStyle(isSelected ? SettingsMetrics.textPrimary : SettingsMetrics.textSecondary)
+                }
+                .frame(maxWidth: previewWidth == nil ? .infinity : nil)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: previewWidth == nil ? .infinity : nil)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -691,24 +736,26 @@ struct UnlockAnimationPicker: View {
     private static let previewHoldDuration: Duration = .seconds(1.5)
 
     var body: some View {
-        SettingsLabeledOptionRow(
-            title: "Style",
-            subtitle: "The animation that appears when unlocking your Mac"
-        ) {
-            ForEach(UnlockAnimationStyle.selectableCases) { style in
-                SettingsOptionTile(
-                    title: style.title,
-                    isSelected: selection == style,
-                    action: { selectAndPreview(style) },
-                    previewHeight: SettingsMetrics.unlockAnimationOptionPreviewSize.height,
-                    previewWidth: SettingsMetrics.unlockAnimationOptionPreviewSize.width
-                ) {
-                    preview(for: style, isSelected: selection == style)
+        WithPerceptionTracking {
+            SettingsLabeledOptionRow(
+                title: "Style",
+                subtitle: "The animation that appears when unlocking your Mac"
+            ) {
+                ForEach(UnlockAnimationStyle.selectableCases) { style in
+                    SettingsOptionTile(
+                        title: style.title,
+                        isSelected: selection == style,
+                        action: { selectAndPreview(style) },
+                        previewHeight: SettingsMetrics.unlockAnimationOptionPreviewSize.height,
+                        previewWidth: SettingsMetrics.unlockAnimationOptionPreviewSize.width
+                    ) {
+                        preview(for: style, isSelected: selection == style)
+                    }
                 }
             }
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
         }
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
     }
 
     /// Picks the tile (a re-tap replays the preview too) and plays that
@@ -759,13 +806,15 @@ struct UnlockAnimationPicker: View {
 
 private struct UnlockStillThumbnail: View {
     var body: some View {
-        if let url = Bundle.main.url(forResource: "unlockstatic", withExtension: "png"),
-           let nsImage = NSImage(contentsOf: url) {
-            Image(nsImage: nsImage)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-        } else {
-            Color.clear
+        WithPerceptionTracking {
+            if let url = Bundle.main.url(forResource: "unlockstatic", withExtension: "png"),
+               let nsImage = NSImage(contentsOf: url) {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                Color.clear
+            }
         }
     }
 }
@@ -778,26 +827,28 @@ struct LivenessModePicker: View {
     var isEnabled: Bool = true
 
     var body: some View {
-        SettingsLabeledOptionRow(
-            title: "Strength",
-            subtitle: "Light includes basic protection. Heavy requires you to blink or slightly move your head."
-        ) {
-            ForEach(LivenessMode.allCases) { mode in
-                SettingsOptionTile(
-                    title: mode.title,
-                    isSelected: selection == mode,
-                    action: { selection = mode },
-                    previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
-                    previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
-                ) {
-                    Image(systemName: iconName(for: mode))
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: selection == mode))
+        WithPerceptionTracking {
+            SettingsLabeledOptionRow(
+                title: "Strength",
+                subtitle: "Light includes basic protection. Heavy requires you to blink or slightly move your head."
+            ) {
+                ForEach(LivenessMode.allCases) { mode in
+                    SettingsOptionTile(
+                        title: mode.title,
+                        isSelected: selection == mode,
+                        action: { selection = mode },
+                        previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
+                        previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
+                    ) {
+                        Image(systemName: iconName(for: mode))
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: selection == mode))
+                    }
                 }
             }
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
         }
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
     }
 
     /// A half-filled shield for Light (it only screens *out* spoofs) versus
@@ -819,24 +870,26 @@ struct UnlockTriggerPicker: View {
     var isEnabled: Bool = true
 
     var body: some View {
-        SettingsLabeledOptionRow(title: "Triggers", subtitle: "Select multiple") {
-            ForEach(UnlockTrigger.allCases) { trigger in
-                let isSelected = selection.contains(trigger)
-                SettingsOptionTile(
-                    title: trigger.title,
-                    isSelected: isSelected,
-                    action: { toggle(trigger, isSelected: isSelected) },
-                    previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
-                    previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
-                ) {
-                    Image(systemName: trigger.iconName)
-                        .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: isSelected))
+        WithPerceptionTracking {
+            SettingsLabeledOptionRow(title: "Triggers", subtitle: "Select multiple") {
+                ForEach(UnlockTrigger.allCases) { trigger in
+                    let isSelected = selection.contains(trigger)
+                    SettingsOptionTile(
+                        title: trigger.title,
+                        isSelected: isSelected,
+                        action: { toggle(trigger, isSelected: isSelected) },
+                        previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
+                        previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
+                    ) {
+                        Image(systemName: trigger.iconName)
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: isSelected))
+                    }
                 }
             }
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.4)
         }
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
     }
 
     private func toggle(_ trigger: UnlockTrigger, isSelected: Bool) {

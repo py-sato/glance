@@ -4,10 +4,11 @@
 //
 
 import SwiftUI
+import Perception
 import AppKit
 
 struct AboutSettingsPage: View {
-    @Bindable var updater: UpdaterController
+    @Perception.Bindable var updater: UpdaterController
     let environment: AppEnvironment
 
     /// Secret-tap state for revealing the Debug/Face Lab sidebar section —
@@ -26,49 +27,51 @@ struct AboutSettingsPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 2) {
-            Image("appicon")
-                .resizable()
-                .frame(width: 80, height: 80)
-                .padding(.top, 16)
-                .padding(.bottom, 8)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: handleIconTap)
+        WithPerceptionTracking {
+            VStack(spacing: 2) {
+                Image("appicon")
+                    .resizable()
+                    .frame(width: 80, height: 80)
+                    .padding(.top, 16)
+                    .padding(.bottom, 8)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: handleIconTap)
 
-            Text("Glance")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(SettingsMetrics.textPrimary)
+                Text("Glance")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(SettingsMetrics.textPrimary)
 
-            Text(versionString)
-                .font(.system(size: 12))
-                .foregroundStyle(SettingsMetrics.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 16)
-
-        SettingsGroup {
-            SettingsActionRowContent(
-                title: "Check for Updates",
-                buttonTitle: "Check",
-                isEnabled: updater.canCheckForUpdates
-            ) {
-                updater.checkForUpdates()
+                Text(versionString)
+                    .font(.system(size: 12))
+                    .foregroundStyle(SettingsMetrics.textSecondary)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 16)
 
-            SettingsGroupDivider()
+            SettingsGroup {
+                SettingsActionRowContent(
+                    title: "Check for Updates",
+                    buttonTitle: "Check",
+                    isEnabled: updater.canCheckForUpdates
+                ) {
+                    updater.checkForUpdates()
+                }
 
-            SettingsRowContent(title: "Automatically check for updates") {
-                GlanceToggle(isOn: $updater.automaticallyChecksForUpdates)
-            }
+                SettingsGroupDivider()
 
-            SettingsGroupDivider()
+                SettingsRowContent(title: "Automatically check for updates") {
+                    GlanceToggle(isOn: $updater.automaticallyChecksForUpdates)
+                }
 
-            SettingsActionRowContent(
-                title: "Send Feedback",
-                buttonTitle: "Send"
-            ) {
-                if let url = URL(string: "https://tryglance.app/feedback") {
-                    NSWorkspace.shared.open(url)
+                SettingsGroupDivider()
+
+                SettingsActionRowContent(
+                    title: "Send Feedback",
+                    buttonTitle: "Send"
+                ) {
+                    if let url = URL(string: "https://tryglance.app/feedback") {
+                        NSWorkspace.shared.open(url)
+                    }
                 }
             }
         }

@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import Observation
+import Perception
 
 /// How long the Touch-ID-unlocked session may sit idle before it re-locks.
 enum AutoLockInterval: Int, CaseIterable, Identifiable {
@@ -84,7 +84,7 @@ enum UnlockTrigger: String, CaseIterable, Identifiable {
     }
 }
 
-@Observable
+@Perceptible
 @MainActor
 final class GlanceSettings {
     static let shared = GlanceSettings()
@@ -115,7 +115,7 @@ final class GlanceSettings {
         static let hasAcknowledgedSecurityNotice = "GlanceSettings.hasAcknowledgedSecurityNotice"
     }
 
-    @ObservationIgnored private let defaults = UserDefaults.standard
+    @PerceptionIgnored private let defaults = UserDefaults.standard
 
     var isFaceUnlockEnabled: Bool {
         didSet { defaults.set(isFaceUnlockEnabled, forKey: Key.isFaceUnlockEnabled) }

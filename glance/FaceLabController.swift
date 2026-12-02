@@ -8,7 +8,7 @@
 
 import Foundation
 import CoreGraphics
-import Observation
+import Perception
 
 struct RecognitionResult: Identifiable {
     let id = UUID()
@@ -28,7 +28,7 @@ struct CalibrationSample: Identifiable {
     let isGenuine: Bool
 }
 
-@Observable
+@Perceptible
 @MainActor
 final class FaceLabController {
     let camera = CameraManager()
@@ -136,7 +136,7 @@ final class FaceLabController {
 
     /// Re-subscribes on every change — `withObservationTracking` only fires once per registration.
     private func observeFrames() {
-        withObservationTracking {
+        withPerceptionTracking {
             _ = camera.currentFrame
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in

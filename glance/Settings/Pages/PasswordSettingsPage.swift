@@ -4,10 +4,11 @@
 //
 
 import SwiftUI
+import Perception
 
 struct PasswordSettingsPage: View {
-    @Bindable var pocController: POCController
-    @Bindable private var settings = GlanceSettings.shared
+    @Perception.Bindable var pocController: POCController
+    @Perception.Bindable private var settings = GlanceSettings.shared
 
     @State private var isUnlocking = false
     @State private var sessionError: String?
@@ -32,31 +33,33 @@ struct PasswordSettingsPage: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            noPasswordState
-                .opacity(pageState == .noPassword ? 1 : 0)
-                // Hidden from hit-testing and accessibility while faded out.
-                .allowsHitTesting(pageState == .noPassword)
-                .accessibilityHidden(pageState != .noPassword)
+        WithPerceptionTracking {
+            ZStack(alignment: .top) {
+                noPasswordState
+                    .opacity(pageState == .noPassword ? 1 : 0)
+                    // Hidden from hit-testing and accessibility while faded out.
+                    .allowsHitTesting(pageState == .noPassword)
+                    .accessibilityHidden(pageState != .noPassword)
 
-            lockedState
-                .opacity(pageState == .locked ? 1 : 0)
-                .allowsHitTesting(pageState == .locked)
-                .accessibilityHidden(pageState != .locked)
+                lockedState
+                    .opacity(pageState == .locked ? 1 : 0)
+                    .allowsHitTesting(pageState == .locked)
+                    .accessibilityHidden(pageState != .locked)
 
-            unlockedState
-                .opacity(pageState == .unlocked ? 1 : 0)
-                .allowsHitTesting(pageState == .unlocked)
-                .accessibilityHidden(pageState != .unlocked)
-        }
-        .animation(SettingsMetrics.stateTransitionAnimation, value: pageState)
-        .onAppear { pocController.refreshCredentialStatus() }
-        // The onboarding password step runs in the notch, outside this
-        // view's hierarchy, so nothing else prompts a re-check once it closes.
-        .onChange(of: NotchOverlayController.shared.phase) { _, newPhase in
-            guard newPhase == .closed else { return }
-            pocController.refreshCredentialStatus()
-            FaceEnrollmentStore.shared.reloadIfUnlocked()
+                unlockedState
+                    .opacity(pageState == .unlocked ? 1 : 0)
+                    .allowsHitTesting(pageState == .unlocked)
+                    .accessibilityHidden(pageState != .unlocked)
+            }
+            .animation(SettingsMetrics.stateTransitionAnimation, value: pageState)
+            .onAppear { pocController.refreshCredentialStatus() }
+            // The onboarding password step runs in the notch, outside this
+            // view's hierarchy, so nothing else prompts a re-check once it closes.
+            .onChangeCompat(of: NotchOverlayController.shared.phase) { _, newPhase in
+                guard newPhase == .closed else { return }
+                pocController.refreshCredentialStatus()
+                FaceEnrollmentStore.shared.reloadIfUnlocked()
+            }
         }
     }
 
