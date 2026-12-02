@@ -5,6 +5,9 @@ on:
     branches: [ventura]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
@@ -81,3 +84,14 @@ jobs:
         with:
           name: Glance-1.2.0-ventura-dmg-${{ matrix.os }}
           path: Glance-1.2.0-ventura.dmg
+
+      - name: Publish DMG to the dist branch
+        run: |
+          mkdir -p /tmp/dist && cp Glance-1.2.0-ventura.dmg /tmp/dist/
+          shasum -a 256 Glance-1.2.0-ventura.dmg | tee /tmp/dist/SHA256SUMS
+          cd /tmp/dist
+          git init -q -b dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Glance 1.2.0 Ventura build from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" dist

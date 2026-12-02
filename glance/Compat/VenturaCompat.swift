@@ -65,10 +65,10 @@ private struct LegacyOnChangeModifier<V: Equatable>: ViewModifier {
 // MARK: - SF Symbol effects — macOS 14+/15+ (cosmetic, skipped on 13)
 
 extension View {
-    /// `.symbolEffect(.bounce.up.byLayer, options: .repeating)` on macOS 14+.
+    /// `.symbolEffect(.bounce.up.byLayer, options: .repeating)` — indefinite bounce needs macOS 15.
     @ViewBuilder
     func repeatingBounceCompat() -> some View {
-        if #available(macOS 14.0, *) {
+        if #available(macOS 15.0, *) {
             symbolEffect(.bounce.up.byLayer, options: .repeating)
         } else {
             self
