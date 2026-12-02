@@ -7,7 +7,11 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ matrix.os }}
           path: build.log
 
       - name: Verify app
@@ -75,5 +79,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Glance-1.2.0-ventura-dmg
+          name: Glance-1.2.0-ventura-dmg-${{ matrix.os }}
           path: Glance-1.2.0-ventura.dmg
