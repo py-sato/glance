@@ -144,14 +144,15 @@ extension Animation {
     }
 }
 
-// MARK: - AVCaptureDevice.DeviceType.external — macOS 14+
+// MARK: - AVCaptureDevice.DeviceType.external / .continuityCamera — macOS 14+
 
 extension AVCaptureDevice.DeviceType {
-    /// `.external` on macOS 14+, the older `.externalUnknown` on 13.
-    static var externalCompat: AVCaptureDevice.DeviceType {
+    /// Built-in + external + Continuity cameras. macOS 13 only has the older `.externalUnknown`
+    /// (which also covers Continuity Camera there).
+    static var videoDiscoveryTypesCompat: [AVCaptureDevice.DeviceType] {
         if #available(macOS 14.0, *) {
-            return .external
+            return [.builtInWideAngleCamera, .external, .continuityCamera]
         }
-        return .externalUnknown
+        return [.builtInWideAngleCamera, .externalUnknown]
     }
 }

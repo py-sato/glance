@@ -16,7 +16,7 @@ struct CameraDevice: Identifiable, Hashable {
 enum CameraDeviceCatalog {
     static func availableDevices() -> [CameraDevice] {
         let discovery = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera, AVCaptureDevice.DeviceType.externalCompat, .continuityCamera],
+            deviceTypes: AVCaptureDevice.DeviceType.videoDiscoveryTypesCompat,
             mediaType: .video,
             position: .unspecified
         )

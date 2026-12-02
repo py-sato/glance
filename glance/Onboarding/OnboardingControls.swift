@@ -162,7 +162,7 @@ struct PillSecureField: View {
 
     var body: some View {
         WithPerceptionTracking {
-            SecureField("", text: $text, prompt: Text(placeholder).foregroundStyle(GlanceTheme.placeholder))
+            SecureField("", text: $text, prompt: Text(placeholder).foregroundColor(GlanceTheme.placeholder))
                 .textFieldStyle(.plain)
                 .font(GlanceTheme.Font.passwordPlaceholder)
                 .foregroundStyle(GlanceTheme.textPrimary)
@@ -189,7 +189,7 @@ struct PillTextField: View {
 
     var body: some View {
         WithPerceptionTracking {
-            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(GlanceTheme.placeholder))
+            TextField("", text: $text, prompt: Text(placeholder).foregroundColor(GlanceTheme.placeholder))
                 .textFieldStyle(.plain)
                 .font(GlanceTheme.Font.passwordPlaceholder)
                 .foregroundStyle(GlanceTheme.textPrimary)
