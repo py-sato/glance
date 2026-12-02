@@ -21,6 +21,11 @@ jobs:
           xcodebuild -version
           sw_vers
 
+      - name: Point app target at ad-hoc entitlements
+        run: |
+          sed -i '' 's#CODE_SIGN_ENTITLEMENTS = glance/glance.entitlements;#CODE_SIGN_ENTITLEMENTS = ci/adhoc.entitlements;#' glance.xcodeproj/project.pbxproj
+          grep -n "CODE_SIGN_ENTITLEMENTS" glance.xcodeproj/project.pbxproj
+
       - name: Build
         run: |
           set -o pipefail
@@ -37,9 +42,8 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
-            CODE_SIGN_ENTITLEMENTS=ci/adhoc.entitlements \
             OTHER_CODE_SIGN_FLAGS="--timestamp=none" \
-            build 2>&1 | tee build.log | grep -E "error:|warning: .*(available|deprecated)|BUILD (SUCCEEDED|FAILED)" || true
+            build 2>&1 | tee build.log | grep -E -A3 "error:|warning: .*(available|deprecated)|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
       - name: Upload build log
