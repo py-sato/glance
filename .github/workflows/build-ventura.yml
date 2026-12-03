@@ -50,6 +50,7 @@ jobs:
             DEVELOPMENT_TEAM="" \
             PROVISIONING_PROFILE_SPECIFIER="" \
             OTHER_CODE_SIGN_FLAGS="--timestamp=none" \
+            ENABLE_HARDENED_RUNTIME=NO \
             build 2>&1 | tee build.log | grep -E -A3 "error:|warning: .*(available|deprecated)|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
@@ -68,6 +69,8 @@ jobs:
           plutil -p "$APP/Contents/Info.plist" | grep -E "LSMinimumSystemVersion|CFBundleShortVersionString|CFBundleIdentifier"
           lipo -info "$APP/Contents/MacOS/"*
           codesign -dv --entitlements - "$APP" 2>&1 | head -30
+          codesign --verify --deep --strict "$APP" && echo "codesign deep verify OK"
+          codesign -dv "$APP/Contents/Frameworks/Sparkle.framework" 2>&1 | grep -E "flags|Signature"
           # The bundled model must be compiled for macOS 13 (spec <= 7).
           find "$APP" -name "*.mlmodelc" -maxdepth 4
           # Anything in the binary still requiring > macOS 13?
