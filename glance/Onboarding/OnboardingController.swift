@@ -1136,11 +1136,13 @@ struct VenturaPoseCalibration {
         }
         if sameStreak >= Self.streakToDecide {
             locked = true
-            EnrollDiagnostics.log.notice("yaw sign confirmed: \(self.sign, privacy: .public)")
+            let current = sign
+            EnrollDiagnostics.log.notice("yaw sign confirmed: \(current, privacy: .public)")
         } else if oppositeStreak >= Self.streakToDecide {
             sign = -sign
             locked = true
-            EnrollDiagnostics.log.notice("yaw sign flipped to \(self.sign, privacy: .public)")
+            let current = sign
+            EnrollDiagnostics.log.notice("yaw sign flipped to \(current, privacy: .public)")
             return rawYaw * sign
         }
         return yaw
