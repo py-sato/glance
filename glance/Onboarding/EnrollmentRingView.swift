@@ -24,26 +24,28 @@ struct EnrollmentRingView: View {
             let turn = controller.headTurn
             ZStack {
                 ForEach(0..<OnboardingMetrics.tickCount, id: \.self) { index in
-                    let intensity = turnIntensity(for: index, turn: turn)
-                    let length = length(for: index, intensity: intensity)
-                    Capsule()
-                        .fill(color(for: index, intensity: intensity))
-                        .frame(width: width(for: index), height: length)
-                        // Inner tip anchored at the ring radius; growing `length` extends outward, not inward.
-                        .offset(y: -(radius + length / 2))
-                        .rotationEffect(.degrees(angle(for: index)))
-                        .opacity(isComplete ? 0 : 1)
-                        .animation(
-                            .easeOut(duration: 0.3).delay(Double(index % OnboardingMetrics.ticksPerSector) * OnboardingMetrics.tickStagger),
-                            value: isLit(index)
-                        )
-                        .animation(.easeOut(duration: 0.22), value: pulseActive)
-                        // Undelayed — tracks a live head, so it has to keep up.
-                        .animation(.easeOut(duration: 0.15), value: intensity)
-                        .animation(
-                            .easeInOut(duration: 0.45).delay(Double(index) * 0.004),
-                            value: isComplete
-                        )
+                    WithPerceptionTracking {
+                        let intensity = turnIntensity(for: index, turn: turn)
+                        let length = length(for: index, intensity: intensity)
+                        Capsule()
+                            .fill(color(for: index, intensity: intensity))
+                            .frame(width: width(for: index), height: length)
+                            // Inner tip anchored at the ring radius; growing `length` extends outward, not inward.
+                            .offset(y: -(radius + length / 2))
+                            .rotationEffect(.degrees(angle(for: index)))
+                            .opacity(isComplete ? 0 : 1)
+                            .animation(
+                                .easeOut(duration: 0.3).delay(Double(index % OnboardingMetrics.ticksPerSector) * OnboardingMetrics.tickStagger),
+                                value: isLit(index)
+                            )
+                            .animation(.easeOut(duration: 0.22), value: pulseActive)
+                            // Undelayed — tracks a live head, so it has to keep up.
+                            .animation(.easeOut(duration: 0.15), value: intensity)
+                            .animation(
+                                .easeInOut(duration: 0.45).delay(Double(index) * 0.004),
+                                value: isComplete
+                            )
+                    }
                 }
 
                 // Sized to sit just inside the lit ticks' outer tips, so the ring reads a hair

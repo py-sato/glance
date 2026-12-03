@@ -62,17 +62,21 @@ struct EnrollmentDirectionSweep: View {
     var body: some View {
         WithPerceptionTracking {
             GeometryReader { geo in
-                ZStack {
-                    ForEach(Self.specs) { spec in
-                        SweepStreak(
-                            spec: spec,
-                            direction: direction,
-                            canvasSize: geo.size
-                        )
+                WithPerceptionTracking {
+                    ZStack {
+                        ForEach(Self.specs) { spec in
+                            WithPerceptionTracking {
+                                SweepStreak(
+                                    spec: spec,
+                                    direction: direction,
+                                    canvasSize: geo.size
+                                )
+                            }
+                        }
                     }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .opacity(OnboardingMetrics.sweepMasterOpacity)
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .opacity(OnboardingMetrics.sweepMasterOpacity)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -356,16 +360,18 @@ private struct SweepStreak: View {
     ]
     LazyVGrid(columns: columns, spacing: 8) {
         ForEach(EnrollmentSweepDirection.allCases, id: \.self) { direction in
-            ZStack(alignment: .topLeading) {
-                Color.black
-                EnrollmentDirectionSweep(direction: direction)
-                Text(direction.previewLabel)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .padding(8)
+            WithPerceptionTracking {
+                ZStack(alignment: .topLeading) {
+                    Color.black
+                    EnrollmentDirectionSweep(direction: direction)
+                    Text(direction.previewLabel)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .padding(8)
+                }
+                .frame(height: 160)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            .frame(height: 160)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
     .padding(12)

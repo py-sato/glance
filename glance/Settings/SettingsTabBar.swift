@@ -45,7 +45,9 @@ struct SettingsTabBar: View {
 
                 HStack(spacing: 0) {
                     ForEach(SettingsTab.visibleTabs(includingDebug: isDebugSectionRevealed)) { tab in
-                        item(tab)
+                        WithPerceptionTracking {
+                            item(tab)
+                        }
                     }
                 }
             }
@@ -97,10 +99,12 @@ struct SettingsTabBar: View {
         .buttonStyle(.plain)
         .background(
             GeometryReader { proxy in
-                Color.clear.preference(
-                    key: TabFramePreferenceKey.self,
-                    value: [tab: proxy.frame(in: .named(Self.coordinateSpace))]
-                )
+                WithPerceptionTracking {
+                    Color.clear.preference(
+                        key: TabFramePreferenceKey.self,
+                        value: [tab: proxy.frame(in: .named(Self.coordinateSpace))]
+                    )
+                }
             }
         )
         .help(tab.title)

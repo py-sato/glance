@@ -158,9 +158,11 @@ struct GeneralSettingsPage: View {
                     settings.preferredDisplayName = nil
                 }
                 ForEach(screens.compactMap(NamedScreen.init), id: \.id) { screen in
-                    Button(screen.name) {
-                        settings.preferredDisplayID = screen.id
-                        settings.preferredDisplayName = screen.name
+                    WithPerceptionTracking {
+                        Button(screen.name) {
+                            settings.preferredDisplayID = screen.id
+                            settings.preferredDisplayName = screen.name
+                        }
                     }
                 }
             }

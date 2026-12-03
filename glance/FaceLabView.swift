@@ -277,7 +277,9 @@ struct FaceLabView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption.weight(.semibold))
             ForEach(cues) { cue in
-                cueRow(cue)
+                WithPerceptionTracking {
+                    cueRow(cue)
+                }
             }
             Text(caption)
                 .font(.caption2)
@@ -308,16 +310,18 @@ struct FaceLabView: View {
                 .frame(width: 110, alignment: .leading)
 
             GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2).fill(Color.gray.opacity(0.15))
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(hasEvidence ? (cue.role == .deny ? Color.orange : Color.accentColor) : Color.gray.opacity(0.3))
-                        .frame(width: geometry.size.width * CGFloat(state.reading.level))
-                    // Where this cue starts counting frames.
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.45))
-                        .frame(width: 1)
-                        .offset(x: geometry.size.width * CGFloat(threshold))
+                WithPerceptionTracking {
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 2).fill(Color.gray.opacity(0.15))
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(hasEvidence ? (cue.role == .deny ? Color.orange : Color.accentColor) : Color.gray.opacity(0.3))
+                            .frame(width: geometry.size.width * CGFloat(state.reading.level))
+                        // Where this cue starts counting frames.
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.45))
+                            .frame(width: 1)
+                            .offset(x: geometry.size.width * CGFloat(threshold))
+                    }
                 }
             }
             .frame(height: 8)
@@ -412,23 +416,25 @@ struct FaceLabView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(controller.store.identities) { identity in
-                        HStack {
-                            Text(identity.name)
-                            Text("\(identity.samples.count) sample\(identity.samples.count == 1 ? "" : "s")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if identity.isStale(comparedTo: controller.pipeline.embedder) {
-                                Text("stale")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(.orange)
+                        WithPerceptionTracking {
+                            HStack {
+                                Text(identity.name)
+                                Text("\(identity.samples.count) sample\(identity.samples.count == 1 ? "" : "s")")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                if identity.isStale(comparedTo: controller.pipeline.embedder) {
+                                    Text("stale")
+                                        .font(.caption2.bold())
+                                        .foregroundStyle(.orange)
+                                }
+                                Spacer()
+                                Button(role: .destructive) {
+                                    controller.deleteIdentity(identity)
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.plain)
                             }
-                            Spacer()
-                            Button(role: .destructive) {
-                                controller.deleteIdentity(identity)
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -461,14 +467,16 @@ struct FaceLabView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(controller.store.identities) { identity in
-                        IdentityRow(
-                            identity: identity,
-                            isStale: identity.isStale(comparedTo: controller.pipeline.embedder),
-                            lowQualityCount: controller.lowQualityCount(in: identity),
-                            canStartFlow: !enrollmentFlowIsRunning,
-                            recapture: { controller.startRecapture(of: identity) },
-                            delete: { controller.deleteIdentity(identity) }
-                        )
+                        WithPerceptionTracking {
+                            IdentityRow(
+                                identity: identity,
+                                isStale: identity.isStale(comparedTo: controller.pipeline.embedder),
+                                lowQualityCount: controller.lowQualityCount(in: identity),
+                                canStartFlow: !enrollmentFlowIsRunning,
+                                recapture: { controller.startRecapture(of: identity) },
+                                delete: { controller.deleteIdentity(identity) }
+                            )
+                        }
                     }
                 }
             }
@@ -512,18 +520,20 @@ struct FaceLabView: View {
                 if !controller.recognitionResults.isEmpty {
                     Divider()
                     ForEach(controller.recognitionResults) { result in
-                        HStack {
-                            Text(result.name)
-                            if result.isStale {
-                                Text("stale").font(.caption2.bold()).foregroundStyle(.orange)
+                        WithPerceptionTracking {
+                            HStack {
+                                Text(result.name)
+                                if result.isStale {
+                                    Text("stale").font(.caption2.bold()).foregroundStyle(.orange)
+                                }
+                                Spacer()
+                                Text("centroid \(String(format: "%.3f", result.centroidSimilarity))")
+                                    .foregroundStyle(.secondary)
+                                Text("max \(String(format: "%.3f", result.maxSampleSimilarity))")
+                                    .foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            Text("centroid \(String(format: "%.3f", result.centroidSimilarity))")
-                                .foregroundStyle(.secondary)
-                            Text("max \(String(format: "%.3f", result.maxSampleSimilarity))")
-                                .foregroundStyle(.secondary)
+                            .font(.caption)
                         }
-                        .font(.caption)
                     }
                 }
             }
@@ -559,11 +569,13 @@ struct FaceLabView: View {
                 if !controller.calibrationSamples.isEmpty {
                     Chart {
                         ForEach(controller.calibrationSamples) { sample in
-                            PointMark(
-                                x: .value("Similarity", sample.centroidSimilarity),
-                                y: .value("Type", sample.isGenuine ? "Genuine" : "Impostor")
-                            )
-                            .foregroundStyle(sample.isGenuine ? Color.green : Color.red)
+                            WithPerceptionTracking {
+                                PointMark(
+                                    x: .value("Similarity", sample.centroidSimilarity),
+                                    y: .value("Type", sample.isGenuine ? "Genuine" : "Impostor")
+                                )
+                                .foregroundStyle(sample.isGenuine ? Color.green : Color.red)
+                            }
                         }
                         RuleMark(x: .value("Threshold", controller.threshold))
                             .foregroundStyle(.blue)
@@ -603,9 +615,11 @@ struct FaceLabView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(controller.logLines.enumerated()), id: \.offset) { _, line in
-                        Text(line)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
+                        WithPerceptionTracking {
+                            Text(line)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -638,19 +652,21 @@ private struct IdentityRow: View {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(identity.samples.enumerated()), id: \.offset) { index, sample in
-                        HStack(spacing: 8) {
-                            Text(String(format: "%2d", index + 1))
-                                .foregroundStyle(.tertiary)
-                            Text(sample.pose ?? "untagged")
-                                .frame(width: 90, alignment: .leading)
-                            Text(FaceLabController.qualityLabel(sample.quality))
-                                .frame(width: 44, alignment: .trailing)
-                                .foregroundStyle(isLow(sample) ? .orange : .primary)
-                            Text(sample.capturedAt.formatted(date: .omitted, time: .standard))
-                                .foregroundStyle(.secondary)
-                            Spacer()
+                        WithPerceptionTracking {
+                            HStack(spacing: 8) {
+                                Text(String(format: "%2d", index + 1))
+                                    .foregroundStyle(.tertiary)
+                                Text(sample.pose ?? "untagged")
+                                    .frame(width: 90, alignment: .leading)
+                                Text(FaceLabController.qualityLabel(sample.quality))
+                                    .frame(width: 44, alignment: .trailing)
+                                    .foregroundStyle(isLow(sample) ? .orange : .primary)
+                                Text(sample.capturedAt.formatted(date: .omitted, time: .standard))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .font(.caption.monospaced())
                         }
-                        .font(.caption.monospaced())
                     }
                 }
                 .padding(.top, 4)

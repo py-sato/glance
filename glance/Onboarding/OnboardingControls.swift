@@ -115,9 +115,13 @@ struct CameraSelectionPill: View {
         WithPerceptionTracking {
             HStack {
                 Menu {
-                    Button("System default") { onSelect(nil) }
-                    ForEach(devices) { device in
-                        Button(device.name) { onSelect(device.id) }
+                    WithPerceptionTracking {
+                        Button("System default") { onSelect(nil) }
+                        ForEach(devices) { device in
+                            WithPerceptionTracking {
+                                Button(device.name) { onSelect(device.id) }
+                            }
+                        }
                     }
                 } label: {
                     Text(label)

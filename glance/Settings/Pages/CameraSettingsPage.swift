@@ -136,7 +136,9 @@ struct CameraSettingsPage: View {
             SettingsMenuPickerPill(label: cameraLabel(for: selection.wrappedValue)) {
                 Button("System default") { selection.wrappedValue = nil }
                 ForEach(devices) { device in
-                    Button(device.name) { selection.wrappedValue = device.id }
+                    WithPerceptionTracking {
+                        Button(device.name) { selection.wrappedValue = device.id }
+                    }
                 }
             }
         }

@@ -152,14 +152,16 @@ struct YourFaceSettingsPage: View {
             .padding(.bottom, -8)
 
             ForEach(store.identities) { identity in
-                IdentityCard(
-                    identity: identity,
-                    isStale: identity.isStale(comparedTo: environment.faceLabController.pipeline.embedder),
-                    canStartFlow: !enrollmentFlowIsRunning,
-                    isEnabled: enabledBinding(for: identity),
-                    recapture: { OnboardingController.startRecapture(of: identity) },
-                    delete: { identityPendingDeletion = identity }
-                )
+                WithPerceptionTracking {
+                    IdentityCard(
+                        identity: identity,
+                        isStale: identity.isStale(comparedTo: environment.faceLabController.pipeline.embedder),
+                        canStartFlow: !enrollmentFlowIsRunning,
+                        isEnabled: enabledBinding(for: identity),
+                        recapture: { OnboardingController.startRecapture(of: identity) },
+                        delete: { identityPendingDeletion = identity }
+                    )
+                }
             }
 
             if !store.identities.isEmpty && store.activeIdentities.isEmpty {
@@ -373,11 +375,13 @@ private struct QualityTickStrip: View {
         WithPerceptionTracking {
             HStack(spacing: SettingsMetrics.qualityTickSpacing) {
                 ForEach(Array(samples.enumerated()), id: \.offset) { _, sample in
-                    Capsule()
-                        .fill(color(for: sample.qualityTier))
-                        // maxWidth, not fixed, so more samples than a guided
-                        // enrollment's 18 compress instead of overflowing.
-                        .frame(maxWidth: SettingsMetrics.qualityTickWidth)
+                    WithPerceptionTracking {
+                        Capsule()
+                            .fill(color(for: sample.qualityTier))
+                            // maxWidth, not fixed, so more samples than a guided
+                            // enrollment's 18 compress instead of overflowing.
+                            .frame(maxWidth: SettingsMetrics.qualityTickWidth)
+                    }
                 }
             }
             .frame(width: stripWidth, height: SettingsMetrics.qualityTickHeight, alignment: .leading)

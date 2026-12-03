@@ -15,6 +15,7 @@ import Perception
 import AVFoundation
 import AppKit
 import SwiftUI
+import OSLog
 
 /// `String`-backed so `GlanceSettings.onboardingResumeStep` can persist it directly by name.
 enum OnboardingStep: String, CaseIterable {
@@ -791,12 +792,14 @@ final class OnboardingController {
                 }
                 return EnrollFrameOutcome.ready(try pipeline.recognize(face, in: image))
             } catch {
+                EnrollDiagnostics.log.error("enroll frame failed: \(String(describing: error), privacy: .public)")
                 return EnrollFrameOutcome.noFace
             }
         }.value
 
         switch outcome {
         case .noFace:
+            EnrollDiagnostics.throttled("noFace")
             faceDetected = false
             currentYaw = nil
             currentPitch = nil
@@ -805,6 +808,7 @@ final class OnboardingController {
             isTooFar = false
             return
         case .tooFar:
+            EnrollDiagnostics.throttled("tooFar")
             faceDetected = true
             currentYaw = nil
             currentPitch = nil
@@ -814,6 +818,7 @@ final class OnboardingController {
             return
         case .ready(let result):
             guard let yaw = result.face.yaw, let pitch = result.face.pitch else {
+                EnrollDiagnostics.throttled("no pose angles: yaw=\(String(describing: result.face.yaw)) pitch=\(String(describing: result.face.pitch))")
                 faceDetected = true
                 currentYaw = nil
                 currentPitch = nil
@@ -850,6 +855,11 @@ final class OnboardingController {
         let alignmentOK = result.alignmentTier == .fivePoint
         let widened = ContinuousClock.now - poseStartedAt > stallTimeout
         let poseOK = poseMatches(yaw: yaw, pitch: pitch, pose: pose, widened: widened)
+        EnrollDiagnostics.throttled(
+            "pose=\(pose) yaw=\(yaw) pitch=\(pitch) quality=\(result.quality.map { "\($0)" } ?? "nil") "
+            + "align=\(result.alignmentTier.rawValue) qualityOK=\(qualityOK) alignOK=\(alignmentOK) poseOK=\(poseOK) "
+            + "captured=\(capturedForCurrentPose) poseIndex=\(currentPoseIndex)"
+        )
         guard qualityOK, alignmentOK, !isTooFar, poseOK else {
             matchStreak = 0
             poseHoldStartedAt = nil
@@ -1062,5 +1072,18 @@ final class OnboardingController {
                 onComplete?()
             }
         }
+    }
+}
+
+/// Ventura port: enrollment rejections were silent, which made field debugging impossible.
+/// `log stream --predicate 'subsystem == "com.jonathan.glance" AND category == "enroll"'`
+nonisolated enum EnrollDiagnostics {
+    static let log = Logger(subsystem: "com.jonathan.glance", category: "enroll")
+    nonisolated(unsafe) private static var last = Date.distantPast
+    static func throttled(_ message: @autoclosure () -> String) {
+        let now = Date()
+        guard now.timeIntervalSince(last) > 0.5 else { return }
+        last = now
+        log.notice("\(message(), privacy: .public)")
     }
 }

@@ -36,19 +36,21 @@ struct ProgressiveHeaderBlur: View {
         WithPerceptionTracking {
             ZStack(alignment: .top) {
                 ForEach(Array(Self.materials.enumerated()), id: \.offset) { index, material in
-                    let fadeEnd = 1 - CGFloat(index) / CGFloat(Self.materials.count)
-                    Rectangle()
-                        .fill(material)
-                        .mask(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .black, location: 0),
-                                    .init(color: .clear, location: fadeEnd),
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
+                    WithPerceptionTracking {
+                        let fadeEnd = 1 - CGFloat(index) / CGFloat(Self.materials.count)
+                        Rectangle()
+                            .fill(material)
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .black, location: 0),
+                                        .init(color: .clear, location: fadeEnd),
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
                             )
-                        )
+                    }
                 }
             }
             .frame(height: height)

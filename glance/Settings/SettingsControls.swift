@@ -128,7 +128,9 @@ struct SettingsMenuPickerPill<MenuContent: View>: View {
     var body: some View {
         WithPerceptionTracking {
             Menu {
-                menuContent()
+                WithPerceptionTracking {
+                    menuContent()
+                }
             } label: {
                 HStack(spacing: 6) {
                     Text(label)
@@ -387,10 +389,12 @@ struct SettingsOptionSliderRowContent: View {
                         .tint(GlanceTheme.accent)
                     HStack {
                         ForEach(Array(stepLabels.enumerated()), id: \.offset) { position, label in
-                            Text(label)
-                                .font(.system(size: 13))
-                                .foregroundStyle(SettingsMetrics.textTertiary)
-                                .frame(maxWidth: .infinity, alignment: alignment(at: position))
+                            WithPerceptionTracking {
+                                Text(label)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(SettingsMetrics.textTertiary)
+                                    .frame(maxWidth: .infinity, alignment: alignment(at: position))
+                            }
                         }
                     }
                 }
@@ -427,13 +431,15 @@ struct HoldToConfirmButton: View {
                 .padding(.vertical, 6)
                 .background {
                     GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            SettingsMetrics.neutralButtonFill
-                            // Plain rectangle, not a capsule — a capsule scaled
-                            // down renders as a shrunken pill, not a growing edge.
-                            Rectangle()
-                                .fill(SettingsMetrics.destructiveFill)
-                                .frame(width: proxy.size.width * fillProgress)
+                        WithPerceptionTracking {
+                            ZStack(alignment: .leading) {
+                                SettingsMetrics.neutralButtonFill
+                                // Plain rectangle, not a capsule — a capsule scaled
+                                // down renders as a shrunken pill, not a growing edge.
+                                Rectangle()
+                                    .fill(SettingsMetrics.destructiveFill)
+                                    .frame(width: proxy.size.width * fillProgress)
+                            }
                         }
                     }
                 }
@@ -742,14 +748,16 @@ struct UnlockAnimationPicker: View {
                 subtitle: "The animation that appears when unlocking your Mac"
             ) {
                 ForEach(UnlockAnimationStyle.selectableCases) { style in
-                    SettingsOptionTile(
-                        title: style.title,
-                        isSelected: selection == style,
-                        action: { selectAndPreview(style) },
-                        previewHeight: SettingsMetrics.unlockAnimationOptionPreviewSize.height,
-                        previewWidth: SettingsMetrics.unlockAnimationOptionPreviewSize.width
-                    ) {
-                        preview(for: style, isSelected: selection == style)
+                    WithPerceptionTracking {
+                        SettingsOptionTile(
+                            title: style.title,
+                            isSelected: selection == style,
+                            action: { selectAndPreview(style) },
+                            previewHeight: SettingsMetrics.unlockAnimationOptionPreviewSize.height,
+                            previewWidth: SettingsMetrics.unlockAnimationOptionPreviewSize.width
+                        ) {
+                            preview(for: style, isSelected: selection == style)
+                        }
                     }
                 }
             }
@@ -833,16 +841,18 @@ struct LivenessModePicker: View {
                 subtitle: "Light includes basic protection. Heavy requires you to blink or slightly move your head."
             ) {
                 ForEach(LivenessMode.allCases) { mode in
-                    SettingsOptionTile(
-                        title: mode.title,
-                        isSelected: selection == mode,
-                        action: { selection = mode },
-                        previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
-                        previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
-                    ) {
-                        Image(systemName: iconName(for: mode))
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: selection == mode))
+                    WithPerceptionTracking {
+                        SettingsOptionTile(
+                            title: mode.title,
+                            isSelected: selection == mode,
+                            action: { selection = mode },
+                            previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
+                            previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
+                        ) {
+                            Image(systemName: iconName(for: mode))
+                                .font(.system(size: 16, weight: .regular))
+                                .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: selection == mode))
+                        }
                     }
                 }
             }
@@ -873,17 +883,19 @@ struct UnlockTriggerPicker: View {
         WithPerceptionTracking {
             SettingsLabeledOptionRow(title: "Triggers", subtitle: "Select multiple") {
                 ForEach(UnlockTrigger.allCases) { trigger in
-                    let isSelected = selection.contains(trigger)
-                    SettingsOptionTile(
-                        title: trigger.title,
-                        isSelected: isSelected,
-                        action: { toggle(trigger, isSelected: isSelected) },
-                        previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
-                        previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
-                    ) {
-                        Image(systemName: trigger.iconName)
-                            .font(.system(size: 16, weight: .regular))
-                            .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: isSelected))
+                    WithPerceptionTracking {
+                        let isSelected = selection.contains(trigger)
+                        SettingsOptionTile(
+                            title: trigger.title,
+                            isSelected: isSelected,
+                            action: { toggle(trigger, isSelected: isSelected) },
+                            previewHeight: SettingsMetrics.triggerOptionPreviewSize.height,
+                            previewWidth: SettingsMetrics.triggerOptionPreviewSize.width
+                        ) {
+                            Image(systemName: trigger.iconName)
+                                .font(.system(size: 16, weight: .regular))
+                                .foregroundStyle(SettingsOptionTile<EmptyView>.previewTint(isSelected: isSelected))
+                        }
                     }
                 }
             }

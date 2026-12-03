@@ -276,10 +276,12 @@ struct NotchOverlayView: View {
             // fixed max-envelope frame. See `NotchWindowController.updateMousePassthrough()`.
             .background(
                 GeometryReader { proxy in
-                    Color.clear.preference(
-                        key: InteractivePanelFramePreferenceKey.self,
-                        value: proxy.frame(in: .named(Self.interactiveCoordinateSpace))
-                    )
+                    WithPerceptionTracking {
+                        Color.clear.preference(
+                            key: InteractivePanelFramePreferenceKey.self,
+                            value: proxy.frame(in: .named(Self.interactiveCoordinateSpace))
+                        )
+                    }
                 }
             )
             // Shadow only while expanded — otherwise it left a faint dim halo around the
