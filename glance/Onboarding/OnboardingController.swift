@@ -379,6 +379,8 @@ final class OnboardingController {
     private let stallWidenFactor: Float = 1.25
 
     private(set) var currentPoseIndex = 0
+    /// macOS 13 field fixes (yaw sign / pose tolerance); inert on macOS 14+.
+    @PerceptionIgnored private var ventura = VenturaPoseCalibration()
     private(set) var capturedForCurrentPose = 0
     private(set) var faceDetected = false
     private(set) var currentYaw: Float?
@@ -610,6 +612,7 @@ final class OnboardingController {
         collectedSamples = []
         nameError = nil
         currentPoseIndex = 0
+        ventura = VenturaPoseCalibration()
         capturedForCurrentPose = 0
         capturedPoses = []
         matchStreak = 0
@@ -827,11 +830,12 @@ final class OnboardingController {
                 isTooFar = false
                 return
             }
+            let adjustedYaw = ventura.adjustedYaw(yaw, pose: pose, innerThreshold: yawInnerThreshold)
             faceDetected = true
-            currentYaw = yaw
+            currentYaw = adjustedYaw
             currentPitch = pitch
             isTooFar = false
-            await processMatchedEnrollFrame(result, yaw: yaw, pitch: pitch, pose: pose)
+            await processMatchedEnrollFrame(result, yaw: adjustedYaw, pitch: pitch, pose: pose)
         }
     }
 
@@ -901,6 +905,17 @@ final class OnboardingController {
 
     private func poseMatches(yaw: Float, pitch: Float, pose: EnrollmentPose, widened: Bool) -> Bool {
         let factor = (widened ? stallWidenFactor : 1.0) * pose.matchLeniency
+        if VenturaPoseCalibration.isActive {
+            // macOS 13's Vision couples yaw and pitch more: a pure side turn reads as ~0.2–0.3 rad of
+            // pitch, a pure nod as noticeable yaw. Loosen only the "should stay neutral" axis.
+            let yawOK = pose.yawBand == .none && pose != .center
+                ? abs(yaw) < max(yawCenterTolerance * factor, VenturaPoseCalibration.neutralTolerance)
+                : yawMatches(yaw, band: pose.yawBand, factor: factor)
+            let pitchOK = pose.pitchBand == .none && pose != .center
+                ? abs(pitch) < max(pitchCenterTolerance * factor, VenturaPoseCalibration.neutralTolerance)
+                : pitchMatches(pitch, band: pose.pitchBand, factor: factor)
+            return yawOK && pitchOK
+        }
         return yawMatches(yaw, band: pose.yawBand, factor: factor)
             && pitchMatches(pitch, band: pose.pitchBand, factor: factor)
     }
@@ -1086,5 +1101,48 @@ nonisolated enum EnrollDiagnostics {
         last = now
         let text = message()
         log.notice("\(text, privacy: .public)")
+    }
+}
+
+/// Ventura port. Field log from macOS 13.7 (MacBook10,1): while asked to turn left, Vision kept reporting
+/// yaw ≈ −0.65…−1.29 (upstream expects left = positive), so the left/right poses could never match.
+/// Rather than hard-flip the sign (unverified across Macs/cameras), learn it: the first side pose locks
+/// the convention once the user holds a clear turn for ~1 s; a sustained opposite turn flips it.
+struct VenturaPoseCalibration {
+    static var isActive: Bool {
+        if #available(macOS 14.0, *) { return false }
+        return true
+    }
+    /// Tolerance for the axis that should stay neutral (radians), macOS 13 only.
+    static let neutralTolerance: Float = 0.35
+    private static let streakToDecide = 6
+
+    private var sign: Float = 1
+    private var locked = false
+    private var sameStreak = 0
+    private var oppositeStreak = 0
+
+    mutating func adjustedYaw(_ rawYaw: Float, pose: EnrollmentPose, innerThreshold: Float) -> Float {
+        guard Self.isActive else { return rawYaw }
+        let yaw = rawYaw * sign
+        guard !locked, pose.pitchBand == .none, pose.yawBand != .none else { return yaw }
+        let expected: Float = pose.yawBand == .left ? 1 : -1
+        if yaw * expected > innerThreshold {
+            sameStreak += 1; oppositeStreak = 0
+        } else if yaw * expected < -innerThreshold {
+            oppositeStreak += 1; sameStreak = 0
+        } else {
+            sameStreak = 0; oppositeStreak = 0
+        }
+        if sameStreak >= Self.streakToDecide {
+            locked = true
+            EnrollDiagnostics.log.notice("yaw sign confirmed: \(self.sign, privacy: .public)")
+        } else if oppositeStreak >= Self.streakToDecide {
+            sign = -sign
+            locked = true
+            EnrollDiagnostics.log.notice("yaw sign flipped to \(self.sign, privacy: .public)")
+            return rawYaw * sign
+        }
+        return yaw
     }
 }
