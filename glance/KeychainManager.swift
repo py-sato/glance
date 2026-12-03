@@ -62,7 +62,12 @@ enum KeychainManager {
             query[kSecUseAuthenticationContext as String] = context
         }
         var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        var status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecMissingEntitlement {
+            // Ad-hoc build: see the fallback note in `save`.
+            query.removeValue(forKey: kSecUseAuthenticationContext as String)
+            status = SecItemCopyMatching(query as CFDictionary, &item)
+        }
         switch status {
         case errSecSuccess:
             guard let data = item as? Data else { throw KeychainError.unexpectedData }
@@ -75,6 +80,9 @@ enum KeychainManager {
             throw KeychainError.osStatus(status)
         }
     }
+
+    /// Set when a save had to use the login-keychain fallback (ad-hoc builds only).
+    nonisolated(unsafe) static var usedLegacyKeychainFallback = false
 
     /// Replaces any existing item. Pass `accessControl` to gate future reads behind Touch ID; `nil` for device-local, unlock-only.
     nonisolated static func save(account: String, data: Data, accessControl: SecAccessControl? = nil) throws {
@@ -97,7 +105,19 @@ enum KeychainManager {
             addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         }
 
-        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        var status = SecItemAdd(addQuery as CFDictionary, nil)
+        if status == errSecMissingEntitlement {
+            // Ventura port / ad-hoc build: no Apple team ⇒ no keychain-access-groups ⇒ the data-protection keychain (which
+            // `kSecAttrAccessControl` requires) is off-limits (-34018). Fall back to the file-based login keychain: the item's
+            // ACL is limited to this app's code signature (other apps get a system prompt), but there is no Touch ID /
+            // password gate on reads. Properly signed builds never reach this branch.
+            addQuery.removeValue(forKey: kSecAttrAccessControl as String)
+            addQuery.removeValue(forKey: kSecAttrAccessible as String)
+            status = SecItemAdd(addQuery as CFDictionary, nil)
+            if status == errSecSuccess {
+                usedLegacyKeychainFallback = true
+            }
+        }
         guard status == errSecSuccess else { throw KeychainError.osStatus(status) }
     }
 
