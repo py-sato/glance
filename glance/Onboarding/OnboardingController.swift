@@ -1084,6 +1084,7 @@ nonisolated enum EnrollDiagnostics {
         let now = Date()
         guard now.timeIntervalSince(last) > 0.5 else { return }
         last = now
-        log.notice("\(message(), privacy: .public)")
+        let text = message()
+        log.notice("\(text, privacy: .public)")
     }
 }
