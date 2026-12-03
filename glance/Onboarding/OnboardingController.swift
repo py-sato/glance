@@ -438,6 +438,9 @@ final class OnboardingController {
     var enrollmentInstruction: String {
         if enrollmentComplete { return "Face captured" }
         if isTooFar { return "Bring your face closer" }
+        if VenturaPoseCalibration.isActive, let pose = currentPose, pose != .center {
+            return "Slowly move your head in a circle"
+        }
         return currentPose?.instruction ?? ""
     }
 
@@ -853,6 +856,11 @@ final class OnboardingController {
             return
         }
 
+        if VenturaPoseCalibration.isActive {
+            await processFreeformEnrollFrame(result, yaw: yaw, pitch: pitch, pose: pose)
+            return
+        }
+
         let qualityOK = result.quality.map { $0 >= qualityFloor } ?? true
         // Only a 5-point alignment is reliably canonical; a 2-point/padded-crop fallback
         // isn't accepted toward enrollment.
@@ -879,6 +887,11 @@ final class OnboardingController {
         guard matchStreak >= requiredMatchStreak else { return }
         matchStreak = 0
 
+        await commitEnrollmentSample(result, pose: pose)
+    }
+
+    /// Stores one accepted sample and advances the pose/ring state (shared by the guided and Ventura flows).
+    private func commitEnrollmentSample(_ result: FaceRecognitionResult, pose: EnrollmentPose) async {
         collectedSamples.append(CollectedSample(
             embedding: result.embedding,
             pose: pose,
@@ -901,6 +914,33 @@ final class OnboardingController {
                 await finishEnrollment()
             }
         }
+    }
+
+    /// macOS 13: free-form capture. The guided 9-pose flow needs a precise, held pose, which proved
+    /// unworkable there (Vision's yaw sign/pitch coupling differ and the user can't tell which way is
+    /// "left" in the mirrored preview). Instead accept any good frame that's angularly distinct from the
+    /// ones already kept — the embeddings still cover a spread of head angles, which is what matching needs.
+    private func processFreeformEnrollFrame(
+        _ result: FaceRecognitionResult,
+        yaw: Float,
+        pitch: Float,
+        pose: EnrollmentPose
+    ) async {
+        let qualityOK = result.quality.map { $0 >= qualityFloor } ?? true
+        let alignmentOK = result.alignmentTier == .fivePoint
+        let inRange = abs(yaw) < yawOuterCap && abs(pitch) < pitchOuterCap
+        let centered = abs(yaw) < VenturaPoseCalibration.centerTolerance
+            && abs(pitch) < VenturaPoseCalibration.centerTolerance
+        let poseOK = pose == .center ? centered : ventura.isNovel(yaw: yaw, pitch: pitch)
+        let timeOK = ventura.cooldownElapsed()
+        EnrollDiagnostics.throttled(
+            "freeform pose=\(pose) yaw=\(yaw) pitch=\(pitch) quality=\(result.quality.map { "\($0)" } ?? "nil") "
+            + "qualityOK=\(qualityOK) alignOK=\(alignmentOK) inRange=\(inRange) poseOK=\(poseOK) "
+            + "samples=\(collectedSamples.count)"
+        )
+        guard qualityOK, alignmentOK, !isTooFar, inRange, poseOK, timeOK else { return }
+        ventura.record(yaw: yaw, pitch: pitch)
+        await commitEnrollmentSample(result, pose: pose)
     }
 
     private func poseMatches(yaw: Float, pitch: Float, pose: EnrollmentPose, widened: Bool) -> Bool {
@@ -1104,47 +1144,37 @@ nonisolated enum EnrollDiagnostics {
     }
 }
 
-/// Ventura port. Field log from macOS 13.7 (MacBook10,1): while asked to turn left, Vision kept reporting
-/// yaw ≈ −0.65…−1.29 (upstream expects left = positive), so the left/right poses could never match.
-/// Rather than hard-flip the sign (unverified across Macs/cameras), learn it: the first side pose locks
-/// the convention once the user holds a clear turn for ~1 s; a sustained opposite turn flips it.
+/// Ventura port: state for macOS 13's free-form enrollment (see `processFreeformEnrollFrame`).
+/// Inert on macOS 14+, where the upstream guided flow runs unchanged.
 struct VenturaPoseCalibration {
     static var isActive: Bool {
         if #available(macOS 14.0, *) { return false }
         return true
     }
-    /// Tolerance for the axis that should stay neutral (radians), macOS 13 only.
+    /// Kept for the guided-flow leniency path; unused by the free-form flow.
     static let neutralTolerance: Float = 0.35
-    private static let streakToDecide = 6
+    /// How close to straight-on the center samples must be (radians).
+    static let centerTolerance: Float = 0.3
+    /// Minimum angular distance (radians) between kept off-center samples.
+    private static let minSeparation: Float = 0.1
+    private static let cooldown: TimeInterval = 0.25
 
-    private var sign: Float = 1
-    private var locked = false
-    private var sameStreak = 0
-    private var oppositeStreak = 0
+    private var kept: [(yaw: Float, pitch: Float)] = []
+    private var lastCapture = Date.distantPast
 
-    mutating func adjustedYaw(_ rawYaw: Float, pose: EnrollmentPose, innerThreshold: Float) -> Float {
-        guard Self.isActive else { return rawYaw }
-        let yaw = rawYaw * sign
-        guard !locked, pose.pitchBand == .none, pose.yawBand != .none else { return yaw }
-        let expected: Float = pose.yawBand == .left ? 1 : -1
-        if yaw * expected > innerThreshold {
-            sameStreak += 1; oppositeStreak = 0
-        } else if yaw * expected < -innerThreshold {
-            oppositeStreak += 1; sameStreak = 0
-        } else {
-            sameStreak = 0; oppositeStreak = 0
-        }
-        if sameStreak >= Self.streakToDecide {
-            locked = true
-            let current = sign
-            EnrollDiagnostics.log.notice("yaw sign confirmed: \(current, privacy: .public)")
-        } else if oppositeStreak >= Self.streakToDecide {
-            sign = -sign
-            locked = true
-            let current = sign
-            EnrollDiagnostics.log.notice("yaw sign flipped to \(current, privacy: .public)")
-            return rawYaw * sign
-        }
-        return yaw
+    /// No sign learning any more — field logs showed it flipping on incidental movement.
+    func adjustedYaw(_ rawYaw: Float, pose: EnrollmentPose, innerThreshold: Float) -> Float { rawYaw }
+
+    func isNovel(yaw: Float, pitch: Float) -> Bool {
+        kept.allSatisfy { hypotf($0.yaw - yaw, $0.pitch - pitch) >= Self.minSeparation }
+    }
+
+    func cooldownElapsed() -> Bool {
+        Date().timeIntervalSince(lastCapture) >= Self.cooldown
+    }
+
+    mutating func record(yaw: Float, pitch: Float) {
+        kept.append((yaw, pitch))
+        lastCapture = Date()
     }
 }
